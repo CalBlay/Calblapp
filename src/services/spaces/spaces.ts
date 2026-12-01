@@ -20,6 +20,12 @@ import {
 import { compareSpaceReservationRows } from '@/lib/spacesReservationSort'
 import { isActiveSpaceReservation } from '@/lib/spacesReservationStatus'
 import { eventSpaceNames } from '@/lib/spacesEventSpaceNames'
+import { MENU_TASTING_CONFIGS } from '@/lib/calendar/menuTastingOccurrences'
+import { queryStageCollectionDocsByDateFieldInRange } from '@/lib/firestoreStageRangeQuery'
+import {
+  buildSpaceMenuTastingReservation,
+  groupSpaceMenuTastingReservations,
+} from '@/lib/spacesMenuTastingReservations'
 
 type FirestoreDateLike = { toDate: () => Date }
 
@@ -261,11 +267,33 @@ export async function getSpacesByWeek(
     const rawEvents: RawEvent[] = []
 
     for (const collection of collections) {
-      const snap = await db
-        .collection(collection)
-        .where('DataInici', '<=', endStr)
-        .where('DataFi', '>=', startStr)
-        .get()
+      const [snap, tastingDocsByConfig] = await Promise.all([
+        db
+          .collection(collection)
+          .where('DataInici', '<=', endStr)
+          .where('DataFi', '>=', startStr)
+          .get(),
+        Promise.all(
+          MENU_TASTING_CONFIGS.map(async (config) => {
+            const docsByField = await Promise.all(
+              config.dateFields.map((field) =>
+                queryStageCollectionDocsByDateFieldInRange(
+                  db,
+                  collection,
+                  field,
+                  startStr,
+                  endStr
+                )
+              )
+            )
+            return Array.from(
+              new Map(
+                docsByField.flat().map((doc) => [doc.id, doc] as const)
+              ).values()
+            )
+          })
+        ),
+      ])
 
       snap.forEach((doc) => {
         const data = doc.data() as Record<string, unknown>
@@ -329,6 +357,37 @@ export async function getSpacesByWeek(
             multiSpaceCount: spaceNames.length,
           })
         }
+      })
+
+      tastingDocsByConfig.forEach((docs, configIndex) => {
+        docs.forEach((doc) => {
+          const data = doc.data() as Record<string, unknown>
+          const commercial = normalizeText(data.Comercial)
+          const ln = normalizeText(data.LN)
+
+          if (
+            !matchesAnyFilter(commercial, comercialFilters) ||
+            !matchesLnFilter(ln, lnFilters, excludeGrupsRestaurants)
+          ) {
+            return
+          }
+
+          const tasting = buildSpaceMenuTastingReservation({
+            sourceData: data,
+            sourceEventId: doc.id,
+            configIndex,
+            stage: collection.replace('stage_', '') as 'verd' | 'taronja' | 'groc',
+            rangeStart: startStr,
+            rangeEnd: endStr,
+            createdAtMs: eventCreatedAtMs(data, doc.id, doc.createTime),
+          })
+          if (!tasting) return
+
+          const finca = normalizeText(tasting.finca)
+          if (!matchesAnyFilter(finca, fincaFilters)) return
+
+          rawEvents.push(tasting as unknown as RawEvent)
+        })
       })
     }
 
@@ -396,7 +455,9 @@ export async function getSpacesByWeek(
       }
     }
 
-    const dedupedEvents = dedupeStageEventsByPriority(rawEvents)
+    const dedupedEvents = groupSpaceMenuTastingReservations(
+      dedupeStageEventsByPriority(rawEvents) as unknown as Record<string, unknown>[]
+    ) as unknown as RawEvent[]
 
     const expanded: RawEvent[] = []
     for (const event of dedupedEvents) {

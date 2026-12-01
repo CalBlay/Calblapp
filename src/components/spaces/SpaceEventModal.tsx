@@ -16,6 +16,15 @@ import { formatDateOnly, formatDateTimeValue } from '@/lib/date-format'
 
 type SpaceEvent = Record<string, unknown>
 
+type MenuTastingDetail = {
+  sourceEventId?: string
+  code?: string
+  eventName?: string
+  commercial?: string
+  numPax?: number
+  occurrenceType?: string
+}
+
 const readString = (value: unknown, fallback = ''): string =>
   typeof value === 'string' ? value : fallback
 
@@ -108,6 +117,13 @@ export default function SpaceEventModal({
   const pax = readNumber(event.NumPax, Number.NaN)
   const fallbackPax = Number.isFinite(pax) ? pax : readNumber(event.numPax)
   const isCancelled = event.cancelled === true
+  const isGroupedMenuTasting = event.groupedMenuTasting === true
+  const menuTastingDetails: MenuTastingDetail[] = Array.isArray(event.menuTastingDetails)
+    ? event.menuTastingDetails.filter(
+        (detail): detail is MenuTastingDetail =>
+          !!detail && typeof detail === 'object'
+      )
+    : []
   const cancelledAt = readString(event.cancelledAt)
   const cancelledByName = readString(event.cancelledByName)
 
@@ -176,6 +192,13 @@ export default function SpaceEventModal({
                   Reserva manual
                 </Badge>
               </div>
+            ) : isGroupedMenuTasting ? (
+              <div className="flex justify-between items-center">
+                <span className="text-gray-500">Tipus:</span>
+                <Badge className="border border-emerald-200 bg-emerald-50 px-2 py-1 text-[12px] font-medium text-emerald-800">
+                  Proves de menú
+                </Badge>
+              </div>
             ) : (
               <div className="flex justify-between items-center">
                 <span className="text-gray-500">Línia de Negoci:</span>
@@ -187,12 +210,14 @@ export default function SpaceEventModal({
               </div>
             )}
 
-            <div className="flex justify-between">
-              <span className="text-gray-500">Comercial:</span>
-              <span>{comercial || '-'}</span>
-            </div>
+            {!isGroupedMenuTasting ? (
+              <div className="flex justify-between">
+                <span className="text-gray-500">Comercial:</span>
+                <span>{comercial || '-'}</span>
+              </div>
+            ) : null}
 
-            {!isManual && (
+            {!isManual && !isGroupedMenuTasting && (
               <>
                 <div className="flex justify-between">
                   <span className="text-gray-500">Servei:</span>
@@ -226,7 +251,53 @@ export default function SpaceEventModal({
                 </div>
               </>
             )}
-            {observacions && (
+
+            {isGroupedMenuTasting && menuTastingDetails.length > 0 ? (
+              <div className="mt-3 rounded-lg border border-emerald-200 bg-emerald-50/70 p-3">
+                <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-emerald-800">
+                  Esdeveniments de la prova
+                </p>
+                <div className="space-y-2">
+                  {menuTastingDetails.map((detail, index) => {
+                    const detailCode = readString(detail.code)
+                    const detailName = readString(detail.eventName) || 'Esdeveniment'
+                    const detailCommercial = readString(detail.commercial)
+                    const detailPax = readNumber(detail.numPax)
+                    const detailKey =
+                      `${readString(detail.sourceEventId) || detailCode}-${
+                        readString(detail.occurrenceType) || index
+                      }`
+
+                    return (
+                      <div
+                        key={detailKey}
+                        className="rounded-md border border-emerald-100 bg-white px-3 py-2"
+                      >
+                        <div className="flex items-start justify-between gap-3">
+                          <div className="min-w-0">
+                            <p className="font-semibold text-slate-800">
+                              {detailCode || 'Sense codi'}
+                            </p>
+                            <p className="truncate text-xs text-slate-600">
+                              {detailName}
+                            </p>
+                            {detailCommercial ? (
+                              <p className="text-[11px] text-slate-500">
+                                {detailCommercial}
+                              </p>
+                            ) : null}
+                          </div>
+                          <span className="shrink-0 text-xs font-semibold text-emerald-800">
+                            {detailPax} pax
+                          </span>
+                        </div>
+                      </div>
+                    )
+                  })}
+                </div>
+              </div>
+            ) : null}
+            {observacions && !isGroupedMenuTasting && (
               <div
                 className={`mt-3 rounded-md border p-2 ${
                   isManual
