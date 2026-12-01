@@ -28,6 +28,7 @@ import {
   Factory,
   Settings,
   Calculator,
+  Package,
 } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import OpsiaIcon from '@/components/icons/OpsIcon'
@@ -206,6 +207,11 @@ const UI_MAP: Record<
     icon: Factory,
     color: 'from-orange-100 to-amber-50',
     iconColor: 'text-orange-700',
+  },
+  '/menu/albarans': {
+    icon: Package,
+    color: 'from-amber-100 to-orange-50',
+    iconColor: 'text-amber-700',
   },
 }
 

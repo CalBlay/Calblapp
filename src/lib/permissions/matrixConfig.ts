@@ -193,6 +193,7 @@ export const PERMISSION_ACTION_GROUPS: PermissionActionGroup[] = [
       'Accions de gestió amb impacte. Vídeo visita: marcar allow per usuari (comercial, caps d’àrea comercial…).',
     visibleWhen: { path: '/menu/events' },
     actions: [
+      { key: PERM.action('/menu/events', 'budget:view'), label: 'Veure pressupost' },
       { key: PERM.action('/menu/events', 'docs:attach:kitchen'), label: 'Adjuntar documents de cuina' },
       {
         key: PERM.action('/menu/events', 'docs:attach:visit-video'),

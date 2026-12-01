@@ -80,6 +80,12 @@ interface UserUpdate {
   additionalWorkDepartmentsLower?: string[]
   commercialName?: string
   commercialNameFold?: string
+  /** Codi centre ADA/Delsys (mòdul Albarans). */
+  centreCode?: string | null
+  /** Línia de negoci (nom com a Espais / Opsia). */
+  liniaNegoci?: string | null
+  /** Codi LN Opsia (LN00005…). */
+  liniaCodi?: string | null
   opsEventsConfigurable?: boolean
   opsEventsEnabled?: boolean
   opsProjectsConfigurable?: boolean
@@ -118,7 +124,11 @@ export async function GET(
       if (denied) return denied.res
     }
 
-    const snap = await db.collection('users').doc(id).get()
+    let snap = await db.collection('users').doc(id).get()
+    if (!snap.exists) {
+      const byUserId = await db.collection('users').where('userId', '==', id).limit(1).get()
+      snap = byUserId.docs[0] || snap
+    }
     if (!snap.exists) {
       return NextResponse.json({ error: 'Not Found' }, { status: 404 })
     }
@@ -216,6 +226,25 @@ export async function PUT(
     if (typeof rawUpdate.commercialName === 'string') {
       rawUpdate.commercialName = rawUpdate.commercialName.trim()
       rawUpdate.commercialNameFold = rawUpdate.commercialName ? normLower(rawUpdate.commercialName) : ''
+    }
+
+    if (rawUpdate.centreCode !== undefined) {
+      const code = String(rawUpdate.centreCode ?? '')
+        .trim()
+        .toUpperCase()
+      rawUpdate.centreCode = code || null
+    }
+
+    if (rawUpdate.liniaNegoci !== undefined) {
+      const ln = String(rawUpdate.liniaNegoci ?? '').trim()
+      rawUpdate.liniaNegoci = ln || null
+    }
+
+    if (rawUpdate.liniaCodi !== undefined) {
+      const lnCodi = String(rawUpdate.liniaCodi ?? '')
+        .trim()
+        .toUpperCase()
+      rawUpdate.liniaCodi = lnCodi || null
     }
 
     const finalRole =

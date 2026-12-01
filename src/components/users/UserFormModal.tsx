@@ -55,6 +55,11 @@ export interface User {
   canRespondSurveys?: boolean
   isDepartmentRobaLead?: boolean
   isTransportLead?: boolean
+  /** Codi centre ADA/Delsys (ex. CCF00010) — mòdul Albarans. */
+  centreCode?: string | null
+  /** Línia de negoci (nom Espais: Empresa, Foodlovers…). */
+  liniaNegoci?: string | null
+  liniaCodi?: string | null
 }
 
 export interface NewUserPayload {
@@ -76,10 +81,21 @@ export interface NewUserPayload {
   workerRank?: string
   phone?: string
   email?: string
+  centreCode?: string | null
+  liniaNegoci?: string | null
+  liniaCodi?: string | null
   accessAssignment?: {
     overrides: AssignmentOverride[]
   }
 }
+
+type AlbaransCentreOption = {
+  code: string
+  name: string
+  liniaNegoci: string
+  liniaCodi: string
+}
+type AlbaransLiniaOption = { nom: string; codi: string }
 
 type Props = {
   user: User | null
@@ -147,6 +163,15 @@ export function UserFormModal({ user, onSubmit, onClose, onAfterAction }: Props)
   const [additionalWorkDepartments, setAdditionalWorkDepartments] = React.useState<string[]>([])
   const [worksAcrossDepartments, setWorksAcrossDepartments] = React.useState(false)
   const [commercialName, setCommercialName] = React.useState('')
+  const [centreCode, setCentreCode] = React.useState('')
+  const [liniaNegoci, setLiniaNegoci] = React.useState('')
+  const [liniaCodi, setLiniaCodi] = React.useState('')
+  const [albaransLinies, setAlbaransLinies] = React.useState<AlbaransLiniaOption[]>([])
+  const [albaransCentres, setAlbaransCentres] = React.useState<AlbaransCentreOption[]>([])
+  const [dimensionsSource, setDimensionsSource] = React.useState<
+    'opsia-neon' | 'opsia-api' | 'finques' | null
+  >(null)
+  const [dimensionsError, setDimensionsError] = React.useState<string | null>(null)
   const [phone, setPhone] = React.useState('')
   const [email, setEmail] = React.useState('')
   const [available, setAvailable] = React.useState(true)
@@ -306,6 +331,73 @@ export function UserFormModal({ user, onSubmit, onClose, onAfterAction }: Props)
 
   React.useEffect(() => {
     let active = true
+    ;(async () => {
+      try {
+        const res = await fetch('/api/albarans/centres', { cache: 'no-store' })
+        const json = (await res.json()) as {
+          linies?: AlbaransLiniaOption[]
+          centres?: AlbaransCentreOption[]
+          source?: 'opsia-neon' | 'opsia-api' | 'finques'
+          opsiaError?: string | null
+        }
+        if (!active || !res.ok) return
+        setAlbaransLinies(Array.isArray(json.linies) ? json.linies : [])
+        setAlbaransCentres(Array.isArray(json.centres) ? json.centres : [])
+        setDimensionsSource(json.source ?? null)
+        setDimensionsError(json.source === 'finques' ? json.opsiaError || null : null)
+      } catch {
+        // Catàleg opcional: sense ell es pot deixar centre buit
+      }
+    })()
+    return () => {
+      active = false
+    }
+  }, [])
+
+  const centresForLinia = React.useMemo(() => {
+    if (!liniaCodi && !liniaNegoci) return albaransCentres
+    return albaransCentres.filter((c) => {
+      if (liniaCodi && c.liniaCodi && c.liniaCodi === liniaCodi) return true
+      if (!liniaNegoci) return false
+      const key = liniaNegoci
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .toLowerCase()
+      return (
+        c.liniaNegoci
+          .normalize('NFD')
+          .replace(/[\u0300-\u036f]/g, '')
+          .toLowerCase() === key
+      )
+    })
+  }, [albaransCentres, liniaCodi, liniaNegoci])
+
+  // Omple LN/codi des del catàleg si en falta algun.
+  React.useEffect(() => {
+    if (!albaransCentres.length && !albaransLinies.length) return
+    if (centreCode && (!liniaCodi || !liniaNegoci)) {
+      const match = albaransCentres.find((c) => c.code === centreCode)
+      if (match?.liniaCodi && !liniaCodi) setLiniaCodi(match.liniaCodi)
+      if (match?.liniaNegoci && !liniaNegoci) setLiniaNegoci(match.liniaNegoci)
+    }
+    if (liniaNegoci && !liniaCodi && albaransLinies.length) {
+      const hit = albaransLinies.find(
+        (l) =>
+          l.nom
+            .normalize('NFD')
+            .replace(/[\u0300-\u036f]/g, '')
+            .toLowerCase() ===
+          liniaNegoci
+            .normalize('NFD')
+            .replace(/[\u0300-\u036f]/g, '')
+            .toLowerCase(),
+      )
+      if (hit?.codi) setLiniaCodi(hit.codi)
+    }
+  }, [albaransCentres, albaransLinies, centreCode, liniaCodi, liniaNegoci])
+
+  React.useEffect(() => {
+    let active = true
 
     async function loadRequest(personId: string) {
       setLoading(true)
@@ -358,6 +450,9 @@ export function UserFormModal({ user, onSubmit, onClose, onAfterAction }: Props)
     setAdditionalWorkDepartments(additionalDepartments)
     setWorksAcrossDepartments(additionalDepartments.length > 0)
     setCommercialName(user.commercialName ?? '')
+    setCentreCode(String(user.centreCode ?? '').toUpperCase())
+    setLiniaNegoci(String(user.liniaNegoci ?? ''))
+    setLiniaCodi(String(user.liniaCodi ?? '').toUpperCase())
     setPhone(user.phone ?? '')
     setEmail(user.email ?? '')
     setOpsChannelsConfigurable(
@@ -438,6 +533,9 @@ export function UserFormModal({ user, onSubmit, onClose, onAfterAction }: Props)
           department,
           additionalWorkDepartments: isWorker ? additionalWorkDepartments : [],
           commercialName,
+          centreCode: centreCode.trim().toUpperCase() || null,
+          liniaNegoci: liniaNegoci.trim() || null,
+          liniaCodi: liniaCodi.trim().toUpperCase() || null,
           phone,
           email,
           opsChannelsConfigurable,
@@ -484,6 +582,9 @@ export function UserFormModal({ user, onSubmit, onClose, onAfterAction }: Props)
         department,
         additionalWorkDepartments: isWorker ? additionalWorkDepartments : [],
         commercialName,
+        centreCode: centreCode.trim().toUpperCase() || null,
+        liniaNegoci: liniaNegoci.trim() || null,
+        liniaCodi: liniaCodi.trim().toUpperCase() || null,
         phone,
         email,
         available,
@@ -518,6 +619,9 @@ export function UserFormModal({ user, onSubmit, onClose, onAfterAction }: Props)
       department,
       additionalWorkDepartments: isWorker ? additionalWorkDepartments : [],
       commercialName,
+      centreCode: centreCode.trim().toUpperCase() || null,
+      liniaNegoci: liniaNegoci.trim() || null,
+      liniaCodi: liniaCodi.trim().toUpperCase() || null,
       phone,
       email,
       opsChannelsConfigurable,
@@ -802,6 +906,86 @@ export function UserFormModal({ user, onSubmit, onClose, onAfterAction }: Props)
                 </p>
               </div>
             ) : null}
+
+            <div className="grid gap-3 sm:grid-cols-2">
+              <div>
+                <Label>Línia de negoci (opcional)</Label>
+                <select
+                  className="mt-1 w-full rounded-md border p-2 text-sm"
+                  value={liniaCodi || liniaNegoci}
+                  onChange={(e) => {
+                    const next = e.target.value
+                    const hit = albaransLinies.find(
+                      (l) => l.codi === next || l.nom === next,
+                    )
+                    setLiniaCodi(hit?.codi || (/^LN\d+/i.test(next) ? next.toUpperCase() : ''))
+                    setLiniaNegoci(hit?.nom || next)
+                    if (
+                      centreCode &&
+                      !albaransCentres.some((c) => {
+                        if (c.code !== centreCode) return false
+                        if (hit?.codi && c.liniaCodi === hit.codi) return true
+                        if (!hit?.nom) return !next
+                        const key = hit.nom
+                          .normalize('NFD')
+                          .replace(/[\u0300-\u036f]/g, '')
+                          .toLowerCase()
+                        return (
+                          c.liniaNegoci
+                            .normalize('NFD')
+                            .replace(/[\u0300-\u036f]/g, '')
+                            .toLowerCase() === key
+                        )
+                      })
+                    ) {
+                      setCentreCode('')
+                    }
+                  }}
+                >
+                  <option value="">— Sense LN —</option>
+                  {albaransLinies.map((l) => (
+                    <option key={l.codi || l.nom} value={l.codi || l.nom}>
+                      {l.nom}
+                      {l.codi ? ` (${l.codi})` : ''}
+                    </option>
+                  ))}
+                </select>
+                <p className="mt-1 text-xs text-gray-500">
+                  {dimensionsSource === 'opsia-neon' || dimensionsSource === 'opsia-api'
+                    ? 'Arbre OpsiaFinance (mirall GestComp) — alineat amb Compres.'
+                    : dimensionsSource === 'finques'
+                      ? 'Atenció: això és Espais, no l’arbre Opsia.'
+                      : 'Carregant dimensions…'}
+                </p>
+                {dimensionsError ? (
+                  <p className="mt-1 text-xs text-amber-700">{dimensionsError}</p>
+                ) : null}
+              </div>
+              <div>
+                <Label>Centre (opcional · Albarans)</Label>
+                <select
+                  className="mt-1 w-full rounded-md border p-2 text-sm"
+                  value={centreCode}
+                  onChange={(e) => {
+                    const code = e.target.value.toUpperCase()
+                    setCentreCode(code)
+                    const match = albaransCentres.find((c) => c.code === code)
+                    if (match?.liniaCodi) setLiniaCodi(match.liniaCodi)
+                    if (match?.liniaNegoci) setLiniaNegoci(match.liniaNegoci)
+                  }}
+                >
+                  <option value="">— Sense centre —</option>
+                  {centresForLinia.map((c) => (
+                    <option key={c.code} value={c.code}>
+                      {c.name} ({c.code})
+                    </option>
+                  ))}
+                </select>
+                <p className="mt-1 text-xs text-gray-500">
+                  Codi ADA/Delsys/Opsia. Si el tries, a Albarans ja no cal indicar-lo.
+                </p>
+              </div>
+            </div>
 
             <div>
               <Label>Telefon</Label>

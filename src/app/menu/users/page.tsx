@@ -44,6 +44,9 @@ export interface AppUser {
   canRespondSurveys?: boolean
   isDepartmentRobaLead?: boolean
   isTransportLead?: boolean
+  centreCode?: string | null
+  liniaNegoci?: string | null
+  liniaCodi?: string | null
 
   available?: boolean
   isDriver?: boolean
@@ -356,6 +359,9 @@ function UsersPage() {
             commercialName: modalUser.commercialName ?? '',
             phone: modalUser.phone ?? '',
             email: modalUser.email ?? '',
+            centreCode: modalUser.centreCode ?? null,
+            liniaNegoci: modalUser.liniaNegoci ?? null,
+            liniaCodi: modalUser.liniaCodi ?? null,
             available: modalUser.available ?? true,
             driver: { isDriver: modalUser.isDriver ?? false },
             workerRank: modalUser.workerRank ?? 'equip',

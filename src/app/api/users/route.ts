@@ -78,6 +78,9 @@ interface UserPayload {
   additionalWorkDepartmentsLower: string[]
   commercialName?: string
   commercialNameFold?: string
+  centreCode?: string | null
+  liniaNegoci?: string | null
+  liniaCodi?: string | null
   email: string | null
   phone: string | null
   opsEventsConfigurable?: boolean
@@ -169,6 +172,9 @@ export async function POST(req: Request) {
       department?: string
       additionalWorkDepartments?: string[]
       commercialName?: string
+      centreCode?: string | null
+      liniaNegoci?: string | null
+      liniaCodi?: string | null
       email?: string
       phone?: string
       opsEventsConfigurable?: boolean
@@ -193,6 +199,9 @@ export async function POST(req: Request) {
       department = '',
       additionalWorkDepartments = [],
       commercialName = '',
+      centreCode = null,
+      liniaNegoci = null,
+      liniaCodi = null,
       email = '',
       phone = '',
       opsEventsConfigurable = false,
@@ -244,6 +253,13 @@ export async function POST(req: Request) {
           : [],
       commercialName: commercialName.trim() || undefined,
       commercialNameFold: commercialName.trim() ? normLower(commercialName) : undefined,
+      centreCode: String(centreCode ?? '')
+        .trim()
+        .toUpperCase() || null,
+      liniaNegoci: String(liniaNegoci ?? '').trim() || null,
+      liniaCodi: String(liniaCodi ?? '')
+        .trim()
+        .toUpperCase() || null,
       email: email.trim() || null,
       phone: phone.trim() || null,
       opsEventsConfigurable: Boolean(opsEventsConfigurable),

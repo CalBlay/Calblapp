@@ -24,6 +24,12 @@ export type User = {
   canRespondSurveys?: boolean
   isDepartmentRobaLead?: boolean
   isTransportLead?: boolean
+  /** Codi centre ADA/Delsys (mòdul Albarans). */
+  centreCode?: string | null
+  /** Nom LN (Opsia / Espais). */
+  liniaNegoci?: string | null
+  /** Codi LN Opsia (LN00005…). */
+  liniaCodi?: string | null
 }
 
 /** Form/API payloads may use `workerRank` as a plain string. */
@@ -76,6 +82,22 @@ export function useUsers() {
       available:  data.available,
       isDriver:   data.isDriver,
       workerRank,
+      centreCode:
+        data.centreCode === undefined
+          ? undefined
+          : String(data.centreCode ?? '')
+              .trim()
+              .toUpperCase() || null,
+      liniaNegoci:
+        data.liniaNegoci === undefined
+          ? undefined
+          : String(data.liniaNegoci ?? '').trim() || null,
+      liniaCodi:
+        data.liniaCodi === undefined
+          ? undefined
+          : String(data.liniaCodi ?? '')
+              .trim()
+              .toUpperCase() || null,
       opsChannelsConfigurable: data.opsChannelsConfigurable,
       opsEventsConfigurable: data.opsEventsConfigurable,
       opsProjectsConfigurable: data.opsProjectsConfigurable,

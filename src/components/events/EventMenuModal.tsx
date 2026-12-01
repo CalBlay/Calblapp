@@ -351,6 +351,11 @@ const treballadorsPersons =
     isDireccio ||
     (isCapDept && !deptNoBudget.has(deptN) && DEPT_TO_LN[deptN] === lnKey)
 
+  const canSeeBudget = useMemo(() => {
+    if (!permsReady) return false
+    return uiActions[PERM.action('/menu/events', 'budget:view')] === true
+  }, [permsReady, uiActions])
+
   // Producció ha de veure/crear modificacions sempre; altres dep. només si són caps o admins/direcció
   const canSeeModifications =
     isAdmin ||
@@ -623,7 +628,7 @@ const recursos = useMemo(
               },
             }
           : null,
-        canSeeBudgetContract && !isMenuTasting
+        canSeeBudget && !isMenuTasting
           ? {
               key: 'budget',
               label: 'Veure pressupost',
@@ -634,7 +639,7 @@ const recursos = useMemo(
             }
           : null,
       ].filter(Boolean) as MenuActionItem[],
-    [canSeeBudgetContract, event, isMenuTasting, navigateTo]
+    [canSeeBudget, canSeeBudgetContract, event, isMenuTasting, navigateTo]
   )
 
   if (!event || !event.id) return null

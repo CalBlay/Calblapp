@@ -134,6 +134,9 @@ type ApproveBody = {
   commercialName?: string
   email?: string
   phone?: string
+  centreCode?: string | null
+  liniaNegoci?: string | null
+  liniaCodi?: string | null
   opsEventsConfigurable?: boolean
   opsEventsEnabled?: boolean
   opsProjectsConfigurable?: boolean
@@ -253,6 +256,13 @@ export async function POST(req: NextRequest, ctx: { params: { id: string } }) {
           : [],
       commercialName: commercialName || undefined,
       commercialNameFold: commercialName ? normLower(commercialName) : undefined,
+      centreCode: String(body.centreCode ?? '')
+        .trim()
+        .toUpperCase() || null,
+      liniaNegoci: String(body.liniaNegoci ?? '').trim() || null,
+      liniaCodi: String(body.liniaCodi ?? '')
+        .trim()
+        .toUpperCase() || null,
       email,
       phone,
       userId: personId,

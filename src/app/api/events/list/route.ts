@@ -14,7 +14,12 @@ import {
   groupWeddingMenuTastingOccurrences,
   MENU_TASTING_CONFIGS,
 } from '@/lib/calendar/menuTastingOccurrences'
-import { canEditUiPath, canViewUiPath } from '@/lib/server/permissions'
+import {
+  canEditUiPath,
+  canViewUiPath,
+  isUiPermissionGranted,
+} from '@/lib/server/permissions'
+import { PERM } from '@/lib/permissionKeys'
 import { eventRecordHasAttachedDocuments } from '@/lib/events/eventDocumentPresence'
 import { documentHasInvalidZohoAttachments } from '@/services/zoho/attachments'
 import { EVENTS_LIST_CACHE_TAG } from '@/lib/eventsListCache'
@@ -742,6 +747,10 @@ export async function GET(req: NextRequest) {
       user: permissionUser,
       path: '/menu/events',
     })
+    const canViewBudget = await isUiPermissionGranted({
+      user: permissionUser,
+      permission: PERM.action('/menu/events', 'budget:view'),
+    })
     const locationScope = resolveEventLocationScope({
       userName,
       role,
@@ -776,7 +785,16 @@ export async function GET(req: NextRequest) {
       hasFullEventsAccess,
       locationScope
     )
-    const { _log, ...payload } = cached
+    const { _log, ...cachedPayload } = cached
+    const payload = canViewBudget
+      ? cachedPayload
+      : {
+          ...cachedPayload,
+          events: cachedPayload.events.map((event) => ({
+            ...event,
+            importAmount: 0,
+          })),
+        }
 
     console.info('[events/list] completed', {
       durationMs: Date.now() - startedAt,

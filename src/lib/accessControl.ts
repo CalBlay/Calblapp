@@ -506,6 +506,17 @@ export const MODULES: ModuleDef[] = [
       },
     ],
   },
+
+  /**
+   * Foto d’albarà → Gestor Compres (OCR → Delsys/ADA).
+   * Base: només admin. La resta (centres) es dona a Settings → Permisos
+   * amb «allow» explícit sobre `/menu/albarans` (+ centreCode a l’usuari).
+   */
+  {
+    label: 'Albarans',
+    path: '/menu/albarans',
+    roles: ['admin'],
+  },
 ]
 
 /** 🧠 VISIBILITAT DE MÒDULS + SUBMÒDULS */
