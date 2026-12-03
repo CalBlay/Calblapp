@@ -124,6 +124,11 @@ export default function SpaceEventModal({
           !!detail && typeof detail === 'object'
       )
     : []
+  const projectOpportunityCount = new Set(
+    menuTastingDetails
+      .map((detail) => readString(detail.sourceEventId))
+      .filter(Boolean)
+  ).size
   const cancelledAt = readString(event.cancelledAt)
   const cancelledByName = readString(event.cancelledByName)
 
@@ -249,6 +254,15 @@ export default function SpaceEventModal({
                     {fallbackPax}
                   </span>
                 </div>
+
+                {isGroupedMenuTasting && projectOpportunityCount > 0 ? (
+                  <div className="flex justify-between gap-4">
+                    <span className="text-gray-500">Projectes/oportunitats:</span>
+                    <span className="font-semibold text-gray-700">
+                      {projectOpportunityCount}
+                    </span>
+                  </div>
+                ) : null}
               </>
             )}
 

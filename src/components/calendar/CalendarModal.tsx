@@ -995,6 +995,17 @@ export default function CalendarModal({
             )}
           </div>
 
+          {isGroupedMenuTasting ? (
+            <div>
+              <label className="block text-xs text-gray-500 mb-1">
+                Projectes/oportunitats
+              </label>
+              <p className="font-semibold text-gray-800">
+                {sourceEventIds.length} projectes/oportunitats
+              </p>
+            </div>
+          ) : null}
+
           {/* Codi */}
           {canEditGroupedMenuTastingCodes ? (
             <div className="space-y-2">

@@ -199,7 +199,6 @@ export function groupSpaceMenuTastingReservations(
       numPax,
       NumPax: numPax,
       groupedMenuTasting: true,
-      projectOpportunityCount: sourceEventIds.length,
       sourceEventId: sourceEventIds[0] || '',
       sourceEventIds,
       menuTastingDetails: details,
