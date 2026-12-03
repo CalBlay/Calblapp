@@ -1,3 +1,5 @@
+import { isZohoManagedCancellationSource } from '@/lib/calendar/zohoCancellation'
+
 export type MenuTastingOccurrenceType =
   | 'menu_tasting_1'
   | 'menu_tasting_2'
@@ -212,6 +214,17 @@ export function buildMenuTastingOccurrence({
   rangeStart: string
   rangeEnd: string
 }): Record<string, unknown> | null {
+  const cancelledByZoho =
+    (sourceData.cancelled === true || sourceEvent.cancelled === true) &&
+    isZohoManagedCancellationSource(
+      sourceData.cancellationSource ?? sourceEvent.cancellationSource
+    )
+
+  // Una cancel·lació manual de l'esdeveniment no elimina necessàriament la seva
+  // prova de menú. En canvi, una baixa gestionada per Zoho indica que
+  // l'oportunitat ja no és vigent i la PM no s'ha de continuar mostrant.
+  if (cancelledByZoho) return null
+
   const tastingType = String(sourceData.Tipus_Tast_de_Men || '')
     .normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '')
@@ -399,11 +412,22 @@ export function groupWeddingMenuTastingOccurrences(
     const combinedService = serviceBreakdown
       .map(({ service, pax }) => `${service}${pax === null ? '' : `: ${pax} pax`}`)
       .join(' / ')
-    const sourceEvents = items.map((item) => ({
-      id: String(item.sourceEventId || ''),
-      name: String(item.sourceEventName || ''),
-      code: String(item.code || ''),
-    })).filter((event) => event.id)
+    const sourceEvents = items.map((item) => {
+      const commercial = String(item.comercial || item.commercial || '').trim()
+      const commercialInternal = String(item.commercialInternal || '').trim()
+      return {
+        id: String(item.sourceEventId || ''),
+        name: String(item.sourceEventName || ''),
+        code: String(item.code || ''),
+        service: occurrenceService(item),
+        pax: Number.isFinite(Number(item.numPax)) ? Number(item.numPax) : null,
+        occurrenceType: item.calendarOccurrenceType as MenuTastingOccurrenceType,
+        lnKey: String(item.lnKey || '').trim().toLowerCase(),
+        lnLabel: String(item.lnLabel || '').trim(),
+        ...(commercial ? { commercial } : {}),
+        ...(commercialInternal ? { commercialInternal } : {}),
+      }
+    }).filter((event) => event.id)
     const sourceTastings = items.map((item) => ({
       id: String(item.sourceEventId || ''),
       occurrenceType: item.calendarOccurrenceType as MenuTastingOccurrenceType,

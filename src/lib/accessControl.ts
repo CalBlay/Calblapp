@@ -168,6 +168,9 @@ export const MODULES: ModuleDef[] = [
   { label: 'Comercial', path: '/menu/comercial',
     roles: ['admin','observer'] },
 
+  { label: 'Tast de menú', path: '/menu/tast-menu',
+    roles: ['admin'] },
+
   { label: 'Personal', path: '/menu/personnel',
     roles: ['admin','direccio','cap'],
     departments: ['logistica','cuina','serveis','manteniment'],

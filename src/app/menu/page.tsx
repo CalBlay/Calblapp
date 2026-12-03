@@ -29,6 +29,7 @@ import {
   Settings,
   Calculator,
   Package,
+  UtensilsCrossed,
 } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import OpsiaIcon from '@/components/icons/OpsIcon'
@@ -96,6 +97,11 @@ const UI_MAP: Record<
     icon: ClipboardList,
     color: 'from-blue-100 to-sky-50',
     iconColor: 'text-sky-600',
+  },
+  '/menu/tast-menu': {
+    icon: UtensilsCrossed,
+    color: 'from-amber-100 to-orange-50',
+    iconColor: 'text-amber-700',
   },
   '/menu/calendar': {
     icon: CalendarDays,

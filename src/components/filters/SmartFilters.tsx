@@ -86,6 +86,7 @@ export interface SmartFiltersProps {
     roleType?: React.ReactNode
     worker?: React.ReactNode
     department?: React.ReactNode
+    commercial?: React.ReactNode
     location?: React.ReactNode
     status?: React.ReactNode
   }
@@ -778,7 +779,7 @@ if (key !== lastPayloadRef.current) {
         {showCommercial && commercialOptions && commercialOptions.length > 0 && (
           <Select value={commercial || '__all__'} onValueChange={(v) => setCommercial(v === '__all__' ? '' : v)}>
             <SelectTrigger className={cn(corporateFilterFieldClass, 'w-[180px]')}>
-              <SelectValue placeholder="Comercial" />
+              <SelectValue placeholder={renderLabels.commercial || 'Comercial'} />
             </SelectTrigger>
             <SelectContent>
               <SelectItem value="__all__">Tots</SelectItem>

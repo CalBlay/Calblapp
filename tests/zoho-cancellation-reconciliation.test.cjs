@@ -2,8 +2,16 @@ const assert = require('node:assert/strict')
 const { test } = require('node:test')
 
 const {
+  isZohoManagedCancellationSource,
   reconcileActiveZohoDealCancellation,
 } = require('../src/lib/calendar/zohoCancellation')
+
+test('recognizes only cancellation sources managed by the Zoho sync', () => {
+  assert.equal(isZohoManagedCancellationSource('zoho-stage-lost'), true)
+  assert.equal(isZohoManagedCancellationSource('zoho-record-missing'), true)
+  assert.equal(isZohoManagedCancellationSource('manual'), false)
+  assert.equal(isZohoManagedCancellationSource(''), false)
+})
 
 test('reactivates cancellations created from a missing Zoho snapshot', () => {
   const result = reconcileActiveZohoDealCancellation(

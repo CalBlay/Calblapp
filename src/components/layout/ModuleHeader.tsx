@@ -53,6 +53,7 @@ export default function ModuleHeader({
     'cost-serveis': 'from-cyan-100 to-sky-50',
     logistica: 'from-orange-100 to-yellow-100',
     albarans: 'from-amber-100 to-orange-50',
+    'tast-menu': 'from-amber-100 to-orange-50',
   }
 
   const moduleLabels: Record<string, string> = {
@@ -74,6 +75,7 @@ export default function ModuleHeader({
     reports: 'Informes',
     settings: 'Settings',
     albarans: 'Albarans',
+    'tast-menu': 'Tast de menú',
   }
 
   const subLabels: Record<string, string> = {

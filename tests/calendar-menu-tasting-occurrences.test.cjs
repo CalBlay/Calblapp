@@ -112,9 +112,9 @@ test('shows only the matching Zoho attachment on each menu tasting', () => {
   assert.deepEqual(second.files.map((file) => file.name), ['TM2 tast.jpg', 'Notes.pdf'])
 })
 
-test('menu tasting stays operationally confirmed when its source event is cancelled', () => {
+test('menu tasting stays operationally confirmed after a manual event cancellation', () => {
   const occurrence = buildMenuTastingOccurrence({
-    sourceEvent: { ...sourceEvent, cancelled: true },
+    sourceEvent: { ...sourceEvent, cancelled: true, cancellationSource: 'manual' },
     sourceData: { Data_1_Prova_Men: '2026-07-25' },
     sourceEventId: 'zoho-cancelled',
     config: MENU_TASTING_CONFIGS[0],
@@ -125,6 +125,25 @@ test('menu tasting stays operationally confirmed when its source event is cancel
   assert.equal(occurrence.cancelled, false)
   assert.equal(occurrence.menuTastingStatus, 'confirmed')
   assert.equal(occurrence.stageGroup, 'Confirmat')
+})
+
+test('does not build menu tastings for opportunities removed by Zoho', () => {
+  for (const cancellationSource of ['zoho-stage-lost', 'zoho-record-missing']) {
+    const occurrence = buildMenuTastingOccurrence({
+      sourceEvent,
+      sourceData: {
+        Data_1_Prova_Men: '2026-07-25',
+        cancelled: true,
+        cancellationSource,
+      },
+      sourceEventId: `zoho-removed-${cancellationSource}`,
+      config: MENU_TASTING_CONFIGS[0],
+      rangeStart: '2026-07-01',
+      rangeEnd: '2026-07-31',
+    })
+
+    assert.equal(occurrence, null)
+  }
 })
 
 test('uses automatic tasting dates when the explicit Zoho dates are empty', () => {
@@ -436,8 +455,26 @@ test('groups simultaneous Casaments tastings by time and location', () => {
   assert.equal(grouped[0].code, 'CEU0001, CEU0002')
   assert.deepEqual(grouped[0].sourceEventIds, ['z1', 'z2'])
   assert.deepEqual(grouped[0].sourceEvents, [
-    { id: 'z1', name: 'Casament A', code: 'CEU0001' },
-    { id: 'z2', name: 'Casament B', code: 'CEU0002' },
+    {
+      id: 'z1',
+      name: 'Casament A',
+      code: 'CEU0001',
+      service: 'MENU CASAMENT CB2',
+      pax: 3,
+      occurrenceType: 'menu_tasting_1',
+      lnKey: '',
+      lnLabel: 'Casaments',
+    },
+    {
+      id: 'z2',
+      name: 'Casament B',
+      code: 'CEU0002',
+      service: 'MENU CASAMENT CB3',
+      pax: 5,
+      occurrenceType: 'menu_tasting_1',
+      lnKey: '',
+      lnLabel: 'Casaments',
+    },
   ])
   assert.deepEqual(grouped[0].sourceTastings, [
     { id: 'z1', occurrenceType: 'menu_tasting_1', collection: 'stage_verd' },

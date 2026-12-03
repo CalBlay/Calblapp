@@ -3,6 +3,10 @@ const ZOHO_MANAGED_CANCELLATION_SOURCES = new Set([
   'zoho-record-missing',
 ])
 
+export function isZohoManagedCancellationSource(value: unknown): boolean {
+  return ZOHO_MANAGED_CANCELLATION_SOURCES.has(String(value || '').trim())
+}
+
 const CANCELLATION_FIELDS = [
   'cancelledAt',
   'cancelledByUserId',
@@ -28,7 +32,7 @@ export function reconcileActiveZohoDealCancellation(
   if (!existing || existing.cancelled !== true) return incoming
 
   const source = String(existing.cancellationSource || '').trim()
-  if (ZOHO_MANAGED_CANCELLATION_SOURCES.has(source)) {
+  if (isZohoManagedCancellationSource(source)) {
     return {
       ...incoming,
       cancelled: false,

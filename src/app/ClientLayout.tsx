@@ -69,6 +69,7 @@ function InnerLayout({ children }: { children: React.ReactNode }) {
 
   const user = session?.user
   const isLogin = pathname.startsWith('/login')
+  const isPublicTastingRoute = pathname.startsWith('/tast-menu/')
   const isExpeditionsMonitorRoute = pathname.startsWith('/monitor/expedicions')
   const { data: uiPermData } = useSWR(
     user?.id && !isExpeditionsMonitorRoute ? '/api/permissions/ui' : null,
@@ -81,10 +82,10 @@ function InnerLayout({ children }: { children: React.ReactNode }) {
 
   /* 🔐 Protecció de sessió */
   useEffect(() => {
-    if (status !== 'loading' && !user && !pathname.startsWith('/login')) {
+    if (status !== 'loading' && !user && !isLogin && !isPublicTastingRoute) {
       router.replace('/login')
     }
-  }, [status, user, pathname, router])
+  }, [status, user, isLogin, isPublicTastingRoute, router])
 
   useEffect(() => {
     if (
@@ -92,11 +93,12 @@ function InnerLayout({ children }: { children: React.ReactNode }) {
       user?.id &&
       isExpeditionsMonitorUser(user.id) &&
       !isLogin &&
+      !isPublicTastingRoute &&
       !isExpeditionsMonitorRoute
     ) {
       router.replace('/monitor/expedicions?vista=doble')
     }
-  }, [status, user?.id, isLogin, isExpeditionsMonitorRoute, router])
+  }, [status, user?.id, isLogin, isPublicTastingRoute, isExpeditionsMonitorRoute, router])
 
   /* Treballadors manteniment: sense accés a /menu/spaces (abans de qualsevol return per regles dels hooks) */
   useEffect(() => {
@@ -161,6 +163,10 @@ function InnerLayout({ children }: { children: React.ReactNode }) {
         </div>
       </div>
     )
+  }
+
+  if (isPublicTastingRoute) {
+    return <div className="min-h-[100dvh] bg-slate-50 text-slate-950">{children}</div>
   }
 
   if (status === 'loading') {
@@ -279,6 +285,7 @@ function InnerLayout({ children }: { children: React.ReactNode }) {
           pathname.startsWith('/menu/roba-personal') ||
           pathname.startsWith('/menu/spaces') ||
           pathname.startsWith('/menu/calendar') ||
+          pathname.startsWith('/menu/tast-menu') ||
           pathname.startsWith('/menu/settings/articles') ||
           pathname.startsWith('/menu/settings/magatzems')
             ? 'h-auto w-full max-w-none overflow-visible px-2 pb-6 sm:px-4 lg:px-6 xl:px-8'

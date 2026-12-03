@@ -1,0 +1,650 @@
+{
+  "CB2": {
+    "label": "CB2",
+    "aperitivos": [
+      [
+        "Tomate pera, mozzarella",
+        "y aroma de menta"
+      ],
+      [
+        "Pincho esponjoso de tortilla de patata",
+        "a la brava"
+      ],
+      [
+        "Berberechos de Galicia",
+        "en una pipeta con su salsa"
+      ],
+      [
+        "Macaron de foie micuit",
+        "con especias"
+      ],
+      [
+        "Taco de salmón marinado",
+        "guacamole y vinagreta de mostaza"
+      ],
+      [
+        "Panipuri de «almadroc»",
+        "con olivada y manzana verde"
+      ],
+      [
+        "Salmorejo",
+        "con gamba y jamón ibérico"
+      ],
+      [
+        "Pulpo marinado",
+        "con humus y aceite de pimienta roja ahumado"
+      ],
+      [
+        "Tartaleta de tartar de atún",
+        "remolacha y mayonesa de chipotle"
+      ],
+      [
+        "Butifarrón de cebolla crujiente",
+        "y confitura de piquillos"
+      ],
+      [
+        "Bacalao en forma de buñuelos",
+        "con mayonesa de lima y miel"
+      ],
+      [
+        "Canelón de carne de perol",
+        "salsa de ceps y polvo de parmesano"
+      ],
+      [
+        "Nuestro huevo al plato",
+        "con sobrasada de cerdo ibérico de Mallorca"
+      ],
+      [
+        "Langostinos de Sant Carles",
+        "y romesco"
+      ],
+      [
+        "Croquetas caseras de ternera y pollo",
+        "con mayonesa de rostit"
+      ],
+      [
+        "Brocheta de pulpo y panceta",
+        "en una barbacoa móvil"
+      ]
+    ],
+    "stands": [
+      {
+        "title": "LA CHARCUTERÍA",
+        "icon": "charcuteria",
+        "color": "A06159",
+        "lines": [
+          [
+            "Jamón ibérico cortado a mano",
+            "con pan de coca con tomate y aceite de oliva Arbequina"
+          ]
+        ],
+        "note": "Para celebraciones de menos de 70 comensales, el bufet de jamón se servirá en virutas.",
+        "dishes": []
+      },
+      {
+        "title": "LA QUESERÍA",
+        "icon": "queseria",
+        "color": "AD8C31",
+        "lines": [
+          [
+            "Selección de quesos",
+            "cabra, manchego, gorgonzola, parmesano y Petit Neu"
+          ]
+        ],
+        "note": "Con mermeladas y panes variados.",
+        "dishes": []
+      },
+      {
+        "title": "VEGGIE FOOD",
+        "icon": "veggie",
+        "color": "6B8F85",
+        "lines": [
+          [
+            "Sobrasada vegetal",
+            "con tostaditas"
+          ],
+          [
+            "Espaguetis de calabacín",
+            "con aceite de albahaca y tomates secos"
+          ],
+          [
+            "Nuestro huerto",
+            "con hummus y aceitunas negras"
+          ]
+        ],
+        "note": "",
+        "dishes": []
+      },
+      {
+        "title": "HUEVOS DE PAYÉS",
+        "icon": "huevos",
+        "color": "A78848",
+        "lines": [
+          [
+            "Huevos de payés estrellados",
+            "con patata de Prades, trufa y foie"
+          ]
+        ],
+        "note": "",
+        "dishes": []
+      },
+      {
+        "title": "PLATOS COCINADOS",
+        "icon": "cocinados",
+        "color": "A66E43",
+        "lines": [],
+        "note": "Elegir una opción",
+        "dishes": [
+          "Fideuá con fideos tostados, sepia y fumet de crustáceos",
+          "Risotto de ceps al cava y parmesano",
+          "Arroz caldoso con calamares de playa"
+        ]
+      },
+      {
+        "title": "SHOWCOOKING",
+        "icon": "showcooking",
+        "color": "616C65",
+        "lines": [
+          [
+            "LA PESCADERÍA · PLANCHA",
+            "Navajas, almejas y berberechos de las Rías Gallegas"
+          ]
+        ],
+        "note": "",
+        "dishes": []
+      }
+    ],
+    "options": [
+      {
+        "id": "11-4",
+        "aperitivos": 11,
+        "stands": 4,
+        "label": "11 aperitivos + 4 paraditas"
+      },
+      {
+        "id": "14-3",
+        "aperitivos": 14,
+        "stands": 3,
+        "label": "14 aperitivos + 3 paraditas"
+      }
+    ],
+    "fixedStands": false,
+    "verified": true,
+    "source": "Listado facilitado por Cal Blay"
+  },
+  "CB3": {
+    "label": "CB3",
+    "aperitivos": [
+      [
+        "Macaron de foie micuit",
+        "y especias"
+      ],
+      [
+        "Buñuelos de queso curado",
+        "con aceite de trufa"
+      ],
+      [
+        "Dado de salmón",
+        "guacamole y vinagreta de mostaza"
+      ],
+      [
+        "Gyoza de cerdo",
+        "miel, soja, aceite de sésamo y jengibre"
+      ],
+      [
+        "Tortilla de patata trufada",
+        "esponjosa e individual"
+      ],
+      [
+        "Berberechos de Galicia",
+        "con su jugo en pipeta"
+      ],
+      [
+        "Pulpo marinado",
+        "hummus y pimentón ahumado"
+      ],
+      [
+        "Salmorejo",
+        "con gamba y jamón ibérico"
+      ],
+      [
+        "Butifarra catalana",
+        "con setas"
+      ],
+      [
+        "Croqueta de carne de perol",
+        ""
+      ],
+      [
+        "Panipuri de almadroc",
+        "olivada y manzana verde"
+      ],
+      [
+        "Nuestro huevo al plato",
+        "con sobrasada de cerdo ibérico de Mallorca"
+      ],
+      [
+        "Pato crujiente",
+        "con salsa hoisin"
+      ],
+      [
+        "Langostinos de Sant Carles",
+        "con romesco"
+      ],
+      [
+        "Pescado marinado",
+        "en cucurucho"
+      ]
+    ],
+    "stands": [
+      {
+        "title": "LA QUESERÍA",
+        "icon": "queseria",
+        "color": "AD8C31",
+        "lines": [
+          [
+            "Selección de quesos",
+            "cabra, manchego, gorgonzola, parmesano y Petit Neu"
+          ]
+        ],
+        "note": "Con mermeladas y panes variados.",
+        "dishes": []
+      },
+      {
+        "title": "LA CHARCUTERÍA",
+        "icon": "charcuteria",
+        "color": "A06159",
+        "lines": [
+          [
+            "Jamón ibérico cortado a mano",
+            "con pan de coca con tomate y aceite de oliva Arbequina"
+          ]
+        ],
+        "note": "Para celebraciones de menos de 70 comensales, el bufet de jamón se servirá en virutas.",
+        "dishes": []
+      },
+      {
+        "title": "KRUDOS",
+        "icon": "crudos",
+        "color": "8B7676",
+        "lines": [
+          [
+            "Tártar preparado al momento",
+            "de ternera o atún, con panes crujientes"
+          ]
+        ],
+        "note": "",
+        "dishes": []
+      },
+      {
+        "title": "PLATOS COCINADOS",
+        "icon": "cocinados",
+        "color": "A66E43",
+        "lines": [],
+        "note": "Elegir una opción",
+        "dishes": [
+          "Fideuá con fideos tostados, sepia y fumet de crustáceos",
+          "Risotto de ceps al cava y parmesano",
+          "Arroz caldoso con calamares de playa"
+        ]
+      },
+      {
+        "title": "HUEVOS DE PAYÉS",
+        "icon": "huevos",
+        "color": "A78848",
+        "lines": [
+          [
+            "Huevos de payés estrellados",
+            "con patata de Prades, trufa y foie"
+          ]
+        ],
+        "note": "",
+        "dishes": []
+      },
+      {
+        "title": "SHOWCOOKING",
+        "icon": "showcooking",
+        "color": "616C65",
+        "lines": [
+          [
+            "LA PESCADERÍA · PLANCHA",
+            "Navajas, almejas y berberechos de las Rías Gallegas"
+          ]
+        ],
+        "note": "",
+        "dishes": []
+      }
+    ],
+    "options": [
+      {
+        "id": "13-4",
+        "aperitivos": 13,
+        "stands": 4,
+        "label": "13 aperitivos + 4 paraditas"
+      }
+    ],
+    "fixedStands": false,
+    "verified": false,
+    "source": "Borrador basado en documentación anterior; comprobar ficha vigente"
+  },
+  "CB4": {
+    "label": "CB4",
+    "aperitivos": [
+      [
+        "Tomate pera, mozzarella",
+        "y aroma de menta"
+      ],
+      [
+        "Pincho esponjoso de tortilla de patata",
+        "a la brava"
+      ],
+      [
+        "Berberechos de Galicia",
+        "en una pipeta con su salsa"
+      ],
+      [
+        "Macaron de foie micuit",
+        "con especias"
+      ],
+      [
+        "Taco de salmón marinado",
+        "guacamole y vinagreta de mostaza"
+      ],
+      [
+        "Panipuri de «almadroc»",
+        "con olivada y manzana verde"
+      ],
+      [
+        "Salmorejo",
+        "con gamba y jamón ibérico"
+      ],
+      [
+        "Pulpo marinado",
+        "con humus y aceite de pimienta roja ahumado"
+      ],
+      [
+        "Tartaleta de tartar de atún",
+        "remolacha y mayonesa de chipotle"
+      ],
+      [
+        "Butifarrón de cebolla crujiente",
+        "y confitura de piquillos"
+      ],
+      [
+        "Bacalao en forma de buñuelos",
+        "con mayonesa de lima y miel"
+      ],
+      [
+        "Canelón de carne de perol",
+        "salsa de ceps y polvo de parmesano"
+      ],
+      [
+        "Nuestro huevo al plato",
+        "con sobrasada de cerdo ibérico de Mallorca"
+      ],
+      [
+        "Langostinos de Sant Carles",
+        "y romesco"
+      ],
+      [
+        "Croquetas caseras de ternera y pollo",
+        "con mayonesa de rostit"
+      ],
+      [
+        "Brocheta de pulpo y panceta",
+        "en una barbacoa móvil"
+      ]
+    ],
+    "stands": [
+      {
+        "title": "LA QUESERÍA",
+        "icon": "queseria",
+        "color": "AD8C31",
+        "lines": [
+          [
+            "Selección de quesos",
+            "cabra, manchego, gorgonzola, parmesano y Petit Neu"
+          ]
+        ],
+        "note": "Con mermeladas y panes variados.",
+        "dishes": []
+      },
+      {
+        "title": "LA CHARCUTERÍA",
+        "icon": "charcuteria",
+        "color": "A06159",
+        "lines": [
+          [
+            "Jamón ibérico cortado a mano",
+            "con pan de coca con tomate y aceite de oliva Arbequina"
+          ]
+        ],
+        "note": "Para celebraciones de menos de 70 comensales, el bufet de jamón se servirá en virutas.",
+        "dishes": []
+      },
+      {
+        "title": "HUEVOS DE PAYÉS",
+        "icon": "huevos",
+        "color": "A78848",
+        "lines": [
+          [
+            "Huevos de payés estrellados",
+            "con patata de Prades, trufa y foie"
+          ]
+        ],
+        "note": "",
+        "dishes": []
+      },
+      {
+        "title": "PLATOS COCINADOS",
+        "icon": "cocinados",
+        "color": "A66E43",
+        "lines": [],
+        "note": "Elegir una opción",
+        "dishes": [
+          "Fideuá con fideos tostados, sepia y fumet de crustáceos",
+          "Risotto de ceps al cava y parmesano",
+          "Arroz caldoso con calamares de playa"
+        ]
+      },
+      {
+        "title": "VEGGIE FOOD",
+        "icon": "veggie",
+        "color": "6B8F85",
+        "lines": [
+          [
+            "Sobrasada vegetal",
+            "con tostaditas"
+          ],
+          [
+            "Espaguetis de calabacín",
+            "con aceite de albahaca y tomates secos"
+          ],
+          [
+            "Nuestro huerto",
+            "con hummus y aceitunas negras"
+          ]
+        ],
+        "note": "",
+        "dishes": []
+      },
+      {
+        "title": "SHOWCOOKING",
+        "icon": "showcooking",
+        "color": "616C65",
+        "lines": [
+          [
+            "LA PESCADERÍA · PLANCHA",
+            "Navajas, almejas y berberechos de las Rías Gallegas"
+          ]
+        ],
+        "note": "",
+        "dishes": []
+      }
+    ],
+    "options": [
+      {
+        "id": "11-4",
+        "aperitivos": 11,
+        "stands": 4,
+        "label": "11 aperitivos + 4 paraditas"
+      },
+      {
+        "id": "14-3",
+        "aperitivos": 14,
+        "stands": 3,
+        "label": "14 aperitivos + 3 paraditas"
+      }
+    ],
+    "fixedStands": false,
+    "verified": false,
+    "source": "Borrador pendiente de contraste con ficha vigente"
+  },
+  "CB5": {
+    "label": "CB5",
+    "aperitivos": [
+      [
+        "Tomate pera y mozzarella",
+        "aroma de menta"
+      ],
+      [
+        "Pincho esponjoso de tortilla",
+        "salsa brava"
+      ],
+      [
+        "Berberechos de Galicia",
+        "en pipeta con su jugo"
+      ],
+      [
+        "Macaron de foie micuit",
+        "con especias"
+      ],
+      [
+        "Taco de salmón",
+        "guacamole y vinagreta de mostaza"
+      ],
+      [
+        "Pulpo marinado",
+        "hummus y pimentón ahumado"
+      ],
+      [
+        "Butifarrón de cebolla",
+        "con confitura de piquillos"
+      ],
+      [
+        "Buñuelos de bacalao",
+        "con ajo y perejil"
+      ],
+      [
+        "Panipuri de almadroc",
+        "olivada y manzana verde"
+      ],
+      [
+        "Canelón de ternera",
+        "salsa de setas y parmesano"
+      ],
+      [
+        "Nuestro huevo al plato",
+        "con sobrasada de cerdo ibérico de Mallorca"
+      ],
+      [
+        "Langostinos de Sant Carles",
+        "con romesco"
+      ],
+      [
+        "Salmorejo",
+        "con gamba y jamón ibérico"
+      ],
+      [
+        "Croquetas de ternera y pollo",
+        "con rebozado crujiente"
+      ],
+      [
+        "Tartaleta de tartar de atún",
+        "remolacha y mayonesa de chipotle"
+      ],
+      [
+        "Gyoza de cerdo",
+        "con miel, soja, sésamo y jengibre"
+      ]
+    ],
+    "stands": [
+      {
+        "title": "LA QUESERÍA",
+        "icon": "queseria",
+        "color": "AD8C31",
+        "lines": [
+          [
+            "Selección de quesos",
+            "cabra, manchego, gorgonzola, parmesano y Petit Neu"
+          ]
+        ],
+        "note": "Con mermeladas y panes variados.",
+        "dishes": []
+      },
+      {
+        "title": "LA CHARCUTERÍA",
+        "icon": "charcuteria",
+        "color": "A06159",
+        "lines": [
+          [
+            "Jamón ibérico cortado a mano",
+            "con pan de coca con tomate y aceite de oliva Arbequina"
+          ]
+        ],
+        "note": "Para celebraciones de menos de 70 comensales, el bufet de jamón se servirá en virutas.",
+        "dishes": []
+      },
+      {
+        "title": "PLATOS COCINADOS",
+        "icon": "cocinados",
+        "color": "A66E43",
+        "lines": [],
+        "note": "Elegir una opción",
+        "dishes": [
+          "Fideuá con fideos tostados, sepia y fumet de crustáceos",
+          "Risotto de ceps al cava y parmesano",
+          "Arroz caldoso con calamares de playa"
+        ]
+      },
+      {
+        "title": "HUEVOS DE PAYÉS",
+        "icon": "huevos",
+        "color": "A78848",
+        "lines": [
+          [
+            "Huevos de payés estrellados",
+            "con patata de Prades, trufa y foie"
+          ]
+        ],
+        "note": "",
+        "dishes": []
+      },
+      {
+        "title": "SHOWCOOKING · ROBATA",
+        "icon": "robata",
+        "color": "8D7664",
+        "lines": [
+          [
+            "Brochetas a la robata",
+            "rape y verduras, langostinos y pulpo con panceta; salsa romesco"
+          ]
+        ],
+        "note": "",
+        "dishes": []
+      }
+    ],
+    "options": [
+      {
+        "id": "12-5",
+        "aperitivos": 12,
+        "stands": 5,
+        "label": "12 aperitivos + 5 paraditas incluidas"
+      }
+    ],
+    "fixedStands": true,
+    "verified": false,
+    "source": "Borrador basado en documentación anterior; comprobar ficha vigente"
+  }
+}
+
