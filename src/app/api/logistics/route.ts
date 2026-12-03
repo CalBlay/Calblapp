@@ -53,6 +53,10 @@ type RawEvent = {
   PreparacioFetaPerNom?: string
   PreparacioFetaAt?: string
   PreparacioMagatzems?: Record<string, { userId?: string; userName?: string; at?: string }>
+  PreparacioConfirmada?: boolean
+  PreparacioConfirmadaAt?: string
+  PreparacioConfirmadaPerUserId?: string
+  PreparacioConfirmadaPerNom?: string
   planningMode?: string
   ParentEventId?: string
   ParentEventCode?: string
@@ -95,6 +99,10 @@ type LogisticsEvent = {
   PreparacioFetaPerNom: string
   PreparacioFetaAt: string
   PreparacioMagatzems: ReturnType<typeof normalizePreparationWarehouseMap>
+  PreparacioConfirmada: boolean
+  PreparacioConfirmadaAt: string
+  PreparacioConfirmadaPerUserId: string
+  PreparacioConfirmadaPerNom: string
 }
 
 const isIsoDate = (value?: string | null) =>
@@ -378,6 +386,10 @@ export async function GET(req: NextRequest) {
         PreparacioFetaPerNom: String(row.PreparacioFetaPerNom ?? '').trim(),
         PreparacioFetaAt: String(row.PreparacioFetaAt ?? '').trim(),
         PreparacioMagatzems: normalizePreparationWarehouseMap(row.PreparacioMagatzems),
+        PreparacioConfirmada: Boolean(row.PreparacioConfirmada),
+        PreparacioConfirmadaAt: String(row.PreparacioConfirmadaAt ?? '').trim(),
+        PreparacioConfirmadaPerUserId: String(row.PreparacioConfirmadaPerUserId ?? '').trim(),
+        PreparacioConfirmadaPerNom: String(row.PreparacioConfirmadaPerNom ?? '').trim(),
       })
     })
 
@@ -427,6 +439,10 @@ export async function GET(req: NextRequest) {
             PreparacioFetaPerNom: '',
             PreparacioFetaAt: '',
             PreparacioMagatzems: {},
+            PreparacioConfirmada: false,
+            PreparacioConfirmadaAt: '',
+            PreparacioConfirmadaPerUserId: '',
+            PreparacioConfirmadaPerNom: '',
           })
         })
         return
@@ -471,6 +487,10 @@ export async function GET(req: NextRequest) {
         PreparacioFetaPerNom: String(ev.PreparacioFetaPerNom ?? '').trim(),
         PreparacioFetaAt: String(ev.PreparacioFetaAt ?? '').trim(),
         PreparacioMagatzems: normalizePreparationWarehouseMap(ev.PreparacioMagatzems),
+        PreparacioConfirmada: Boolean(ev.PreparacioConfirmada),
+        PreparacioConfirmadaAt: String(ev.PreparacioConfirmadaAt ?? '').trim(),
+        PreparacioConfirmadaPerUserId: String(ev.PreparacioConfirmadaPerUserId ?? '').trim(),
+        PreparacioConfirmadaPerNom: String(ev.PreparacioConfirmadaPerNom ?? '').trim(),
       })
     })
 
@@ -598,6 +618,24 @@ export async function GET(req: NextRequest) {
           PreparacioMagatzems: isDirectEventRow
             ? normalizePreparationWarehouseMap(parent?.PreparacioMagatzems)
             : {},
+          PreparacioConfirmada: isDirectEventRow
+            ? Boolean(parent?.PreparacioConfirmada)
+            : Boolean(persistedService?.PreparacioConfirmada),
+          PreparacioConfirmadaAt: String(
+            isDirectEventRow
+              ? parent?.PreparacioConfirmadaAt ?? ''
+              : persistedService?.PreparacioConfirmadaAt ?? ''
+          ).trim(),
+          PreparacioConfirmadaPerUserId: String(
+            isDirectEventRow
+              ? parent?.PreparacioConfirmadaPerUserId ?? ''
+              : persistedService?.PreparacioConfirmadaPerUserId ?? ''
+          ).trim(),
+          PreparacioConfirmadaPerNom: String(
+            isDirectEventRow
+              ? parent?.PreparacioConfirmadaPerNom ?? ''
+              : persistedService?.PreparacioConfirmadaPerNom ?? ''
+          ).trim(),
         })
         representedCards.add(cardKey)
       })

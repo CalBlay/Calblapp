@@ -551,6 +551,31 @@ export default function LogisticsPage() {
     [isDecoPreparation, refresh]
   )
 
+  const handleConfirmAllPrepared = useCallback(
+    async (rowId: string, confirmed: boolean) => {
+      if (!rowId || rowId.startsWith('draft_')) return
+      setUpdating(true)
+      try {
+        const res = await fetch(`/api/logistics/${encodeURIComponent(rowId)}/ready`, {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ confirmed }),
+        })
+        const payload = (await res.json().catch(() => null)) as { error?: string } | null
+        if (!res.ok) {
+          throw new Error(payload?.error || 'No s’ha pogut confirmar la preparació')
+        }
+        await refresh()
+      } catch (error) {
+        console.error('Error confirmant la preparació global:', error)
+        alert(error instanceof Error ? error.message : 'No s’ha pogut confirmar la preparació.')
+      } finally {
+        setUpdating(false)
+      }
+    },
+    [refresh]
+  )
+
   const handleConfirm = async () => {
     const ids = Object.keys(edited)
     if (!ids.length && !manualRows.length) return
@@ -898,6 +923,7 @@ export default function LogisticsPage() {
           onAddRow={handleAddRow}
           onDeleteRow={handleDeleteRow}
           onToggleWarehousePrepared={handleToggleWarehousePrepared}
+          onConfirmAllPrepared={handleConfirmAllPrepared}
           onWarehouseComandaClick={handleWarehouseComandaClick}
           updating={updating}
           filterRole={showPreparerView ? 'Treballador' : parseRoleForPreparationFilters(role)}
@@ -905,6 +931,7 @@ export default function LogisticsPage() {
           allowedWarehouses={allowedWarehouses}
           visibleWarehouseCodes={isDecoPreparation ? ['DECO'] : undefined}
           canMarkNotApplicable={isLogisticsSupervisor}
+          canConfirmAllPrepared={isLogisticsSupervisor}
           filterModeDefault={showPreparerView ? 'day' : filterMode}
           initialStart={dateRange?.start}
           initialEnd={dateRange?.end}

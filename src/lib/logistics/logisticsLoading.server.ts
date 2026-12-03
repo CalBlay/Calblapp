@@ -9,6 +9,7 @@ const FORMS_COLLECTION = 'logistics_preparation_forms'
 const LOADING_COLLECTION = 'logistics_loading_checklists'
 
 type StoredPreparationForm = PreparationWarehouseForm & {
+  id?: string
   sourceCollection?: 'stage_verd' | 'logistics_preparation_services'
   eventKey?: string
   interval?: { startKey?: string; endKey?: string; startLabel?: string; endLabel?: string }
@@ -45,7 +46,11 @@ export type LogisticsLoadingEvent = {
   eventKey: string
   eventCode: string
   eventName: string
+  serviceName?: string
   location: string
+  readyForDispatch: boolean
+  readyForDispatchAt?: string
+  readyForDispatchByName?: string
   startKey: string
   endKey: string
   lines: LogisticsLoadingLine[]
@@ -101,6 +106,13 @@ function count(value: unknown) {
 
 function safeDocId(value: string) {
   return value.replaceAll('/', '_').slice(0, 1000)
+}
+
+function formSourceCollection(form: StoredPreparationForm) {
+  if (form.sourceCollection) return form.sourceCollection
+  return text(form.id).startsWith('logistics_preparation_services--')
+    ? 'logistics_preparation_services'
+    : 'stage_verd'
 }
 
 function addLine(
@@ -256,6 +268,7 @@ export function buildDashboardLoadingLinesByEventKey(
 ) {
   const draftsByEventKey = new Map<string, Map<string, LoadingLineDraft>>()
   for (const { form, eventKey } of records) {
+    if (form.status !== 'completed') continue
     const drafts = draftsByEventKey.get(eventKey) || new Map<string, LoadingLineDraft>()
     addFormLines(drafts, form)
     draftsByEventKey.set(eventKey, drafts)
@@ -275,12 +288,7 @@ function sourceEventIdentity(
   form: StoredPreparationForm,
   source: Record<string, unknown>
 ) {
-  const isService = form.sourceCollection === 'logistics_preparation_services'
-  const eventKey = isService
-    ? text(source.ParentEventId || source.ParentEventCode || source.EventCode || form.eventRowId)
-    : form.eventRowId
   return {
-    eventKey,
     eventCode: text(
       source.ParentEventCode ||
       source.EventCode ||
@@ -291,8 +299,66 @@ function sourceEventIdentity(
       source.Codi
     ),
     eventName: text(source.ParentEventName || source.NomEvent || source.eventName) || 'Esdeveniment',
+    serviceName: text(source.PreparacioNomEvent || source.ServiceName || source.Servei),
     location: text(source.Ubicacio || source.finca),
   }
+}
+
+function serviceDisplayInterval(
+  form: StoredPreparationForm,
+  source: Record<string, unknown>
+) {
+  if (formSourceCollection(form) !== 'logistics_preparation_services') {
+    return {
+      startKey: text(form.interval?.startKey),
+      endKey: text(form.interval?.endKey),
+    }
+  }
+
+  const date = text(source.ServiceDate || source.DataInici).slice(0, 10)
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) {
+    return {
+      startKey: text(form.interval?.startKey),
+      endKey: text(form.interval?.endKey),
+    }
+  }
+  const startTime = text(source.ServiceTime || source.HoraInici).slice(0, 5) || '00:00'
+  const endTime = text(source.HoraFi).slice(0, 5) || startTime
+  return {
+    startKey: `${date}T${startTime}`,
+    endKey: `${date}T${endTime}`,
+  }
+}
+
+async function loadPreparationFormsForServiceDays(start: string, end: string) {
+  const sourceIds = new Set<string>()
+  const sourceQueries = await Promise.allSettled([
+    db.collection('logistics_preparation_services')
+      .where('DataInici', '>=', start)
+      .where('DataInici', '<=', end)
+      .get(),
+    db.collection('logistics_preparation_services')
+      .where('ServiceDate', '>=', start)
+      .where('ServiceDate', '<=', end)
+      .get(),
+  ])
+  for (const result of sourceQueries) {
+    if (result.status === 'fulfilled') {
+      result.value.docs.forEach((doc) => sourceIds.add(doc.id))
+    }
+  }
+
+  const forms = new Map<string, StoredPreparationForm & { id: string }>()
+  const ids = [...sourceIds]
+  for (let offset = 0; offset < ids.length; offset += 30) {
+    const chunk = ids.slice(offset, offset + 30)
+    const snap = await db.collection(FORMS_COLLECTION).where('eventRowId', 'in', chunk).get()
+    snap.docs.forEach((doc) => forms.set(doc.id, {
+      id: doc.id,
+      ...(doc.data() as StoredPreparationForm),
+    }))
+  }
+  return forms
 }
 
 export async function listLogisticsLoadingEvents(start: string, end: string) {
@@ -301,15 +367,17 @@ export async function listLogisticsLoadingEvents(start: string, end: string) {
     .where('interval.startKey', '>=', `${start}T00:00`)
     .where('interval.startKey', '<=', `${end}T23:59:59`)
     .get()
-  const forms = formSnap.docs.map((doc) => ({
+  const formDocs = await loadPreparationFormsForServiceDays(start, end)
+  formSnap.docs.forEach((doc) => formDocs.set(doc.id, {
     id: doc.id,
     ...(doc.data() as StoredPreparationForm),
   }))
+  const forms = [...formDocs.values()].filter((form) => form.status === 'completed')
 
   if (!forms.length) return [] as LogisticsLoadingEvent[]
 
   const sourceRefs = forms.map((form) =>
-    db.collection(form.sourceCollection || 'stage_verd').doc(form.eventRowId)
+    db.collection(formSourceCollection(form)).doc(form.eventRowId)
   )
   const sourceSnaps = await db.getAll(...sourceRefs)
   const groups = new Map<
@@ -317,7 +385,11 @@ export async function listLogisticsLoadingEvents(start: string, end: string) {
     {
       eventCode: string
       eventName: string
+      serviceName?: string
       location: string
+      readyForDispatch: boolean
+      readyForDispatchAt?: string
+      readyForDispatchByName?: string
       startKey: string
       endKey: string
       lines: Map<string, LoadingLineDraft>
@@ -328,13 +400,19 @@ export async function listLogisticsLoadingEvents(start: string, end: string) {
   forms.forEach((form, index) => {
     const source = (sourceSnaps[index]?.data() || {}) as Record<string, unknown>
     const identity = sourceEventIdentity(form, source)
-    if (!identity.eventKey) return
-    const startKey = text(form.interval?.startKey)
-    const endKey = text(form.interval?.endKey)
-    const current = groups.get(identity.eventKey) || {
+    const serviceKey = text(form.eventRowId)
+    if (!serviceKey) return
+    const { startKey, endKey } = serviceDisplayInterval(form, source)
+    const serviceDate = startKey.slice(0, 10)
+    if (serviceDate < start || serviceDate > end) return
+    const current = groups.get(serviceKey) || {
       eventCode: identity.eventCode,
       eventName: identity.eventName,
+      serviceName: identity.serviceName || undefined,
       location: identity.location,
+      readyForDispatch: source.PreparacioConfirmada === true,
+      readyForDispatchAt: text(source.PreparacioConfirmadaAt) || undefined,
+      readyForDispatchByName: text(source.PreparacioConfirmadaPerNom) || undefined,
       startKey,
       endKey,
       lines: new Map(),
@@ -342,7 +420,13 @@ export async function listLogisticsLoadingEvents(start: string, end: string) {
     }
     if (!current.eventCode) current.eventCode = identity.eventCode
     if (current.eventName === 'Esdeveniment') current.eventName = identity.eventName
+    if (!current.serviceName) current.serviceName = identity.serviceName || undefined
     if (!current.location) current.location = identity.location
+    if (source.PreparacioConfirmada === true) {
+      current.readyForDispatch = true
+      current.readyForDispatchAt = text(source.PreparacioConfirmadaAt) || undefined
+      current.readyForDispatchByName = text(source.PreparacioConfirmadaPerNom) || undefined
+    }
     if (startKey && (!current.startKey || startKey < current.startKey)) current.startKey = startKey
     if (endKey && endKey > current.endKey) current.endKey = endKey
     addFormLines(current.lines, form)
@@ -356,7 +440,7 @@ export async function listLogisticsLoadingEvents(start: string, end: string) {
         updatedByName: text(form.updatedByUserName) || undefined,
       })
     }
-    groups.set(identity.eventKey, current)
+    groups.set(serviceKey, current)
   })
 
   const eventKeys = [...groups.keys()]
@@ -375,7 +459,11 @@ export async function listLogisticsLoadingEvents(start: string, end: string) {
         eventKey,
         eventCode: group.eventCode,
         eventName: group.eventName,
+        serviceName: group.serviceName,
         location: group.location,
+        readyForDispatch: group.readyForDispatch,
+        readyForDispatchAt: group.readyForDispatchAt,
+        readyForDispatchByName: group.readyForDispatchByName,
         startKey: group.startKey,
         endKey: group.endKey,
         lines,
@@ -410,26 +498,8 @@ export async function listLogisticsPreparationDashboardDetails(rowIds: string[])
     }))
   }
 
-  const sourceSnaps = await db.getAll(
-    ...forms.map((form) =>
-      db.collection(form.sourceCollection || 'stage_verd').doc(form.eventRowId)
-    )
-  )
-  const records = forms.map((form, index) => {
-    const source = (sourceSnaps[index]?.data() || {}) as Record<string, unknown>
-    return { form, eventKey: sourceEventIdentity(form, source).eventKey || form.eventRowId }
-  })
+  const records = forms.map((form) => ({ form, eventKey: form.eventRowId }))
   const eventKeys = [...new Set(records.map((record) => record.eventKey).filter(Boolean))]
-  for (let offset = 0; offset < eventKeys.length; offset += 30) {
-    const chunk = eventKeys.slice(offset, offset + 30)
-    const relatedSnap = await db.collection(FORMS_COLLECTION).where('eventKey', 'in', chunk).get()
-    for (const doc of relatedSnap.docs) {
-      if (formDocs.has(doc.id)) continue
-      formDocs.set(doc.id, doc)
-      const form = doc.data() as StoredPreparationForm
-      records.push({ form, eventKey: text(form.eventKey) || form.eventRowId })
-    }
-  }
   const checklistSnaps = eventKeys.length
     ? await db.getAll(
         ...eventKeys.map((eventKey) => db.collection(LOADING_COLLECTION).doc(safeDocId(eventKey)))

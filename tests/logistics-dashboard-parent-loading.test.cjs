@@ -37,16 +37,16 @@ function form(eventRowId, carts) {
   }
 }
 
-test('dashboard loading aggregates sibling services by parent event before applying checklist state', () => {
+test('dashboard loading keeps a separate checklist for every service', () => {
   const records = [
-    { eventKey: 'parent-1', form: form('service-a', 2) },
-    { eventKey: 'parent-1', form: form('service-b', 3) },
+    { eventKey: 'service-a', form: form('service-a', 2) },
+    { eventKey: 'service-b', form: form('service-b', 3) },
   ]
   const checklists = new Map([
-    ['parent-1', {
+    ['service-a', {
       'BODEGA:carts': {
         loaded: true,
-        quantity: 5,
+        quantity: 2,
         at: 123,
         userId: 'loader-1',
         userName: 'Carregador',
@@ -55,11 +55,23 @@ test('dashboard loading aggregates sibling services by parent event before apply
   ])
 
   const result = buildDashboardLoadingLinesByEventKey(records, checklists)
-  const carts = result.get('parent-1').find((line) => line.key === 'BODEGA:carts')
+  const serviceACarts = result.get('service-a').find((line) => line.key === 'BODEGA:carts')
+  const serviceBCarts = result.get('service-b').find((line) => line.key === 'BODEGA:carts')
 
-  assert.equal(carts.quantity, 5)
-  assert.equal(carts.loaded, true)
-  assert.equal(carts.loadedByName, 'Carregador')
+  assert.equal(serviceACarts.quantity, 2)
+  assert.equal(serviceACarts.loaded, true)
+  assert.equal(serviceACarts.loadedByName, 'Carregador')
+  assert.equal(serviceBCarts.quantity, 3)
+  assert.equal(serviceBCarts.loaded, false)
+})
+
+test('draft preparation forms are excluded from truck loading', () => {
+  const draft = { ...form('service-draft', 4), status: 'draft' }
+  const result = buildDashboardLoadingLinesByEventKey([
+    { eventKey: 'service-draft', form: draft },
+  ], new Map())
+
+  assert.equal(result.has('service-draft'), false)
 })
 
 test('dashboard loading never mixes different parent events', () => {

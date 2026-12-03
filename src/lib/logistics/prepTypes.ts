@@ -50,6 +50,10 @@ export type LogisticsEventPrepRow = {
   /** @deprecated Usa PreparacioMagatzems */
   PreparacioFetaAt?: string
   PreparacioMagatzems?: PreparationWarehouseCompletionMap
+  PreparacioConfirmada?: boolean
+  PreparacioConfirmadaAt?: string
+  PreparacioConfirmadaPerUserId?: string
+  PreparacioConfirmadaPerNom?: string
 }
 
 export type PreparationArticleSelection = {

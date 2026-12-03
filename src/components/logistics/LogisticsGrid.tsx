@@ -8,6 +8,7 @@ import { format, parseISO } from 'date-fns'
 import { ca } from 'date-fns/locale'
 import {
   CalendarClock,
+  BadgeCheck,
   ClipboardList,
   Package,
   Plus,
@@ -90,6 +91,7 @@ interface LogisticsGridProps {
     state: PreparationWarehouseState,
     reason?: string
   ) => void
+  onConfirmAllPrepared?: (rowId: string, confirmed: boolean) => void
   onWarehouseComandaClick?: (task: LogisticsWarehousePrepRow) => void
   updating: boolean
   filterRole: 'Admin' | 'Direcció' | 'Cap Departament' | 'Treballador'
@@ -100,6 +102,7 @@ interface LogisticsGridProps {
   allowedWarehouses?: AllowedPreparationWarehouse[]
   visibleWarehouseCodes?: PreparationWarehouseCode[]
   canMarkNotApplicable?: boolean
+  canConfirmAllPrepared?: boolean
   currentUserId?: string
   currentUserName?: string
 }
@@ -182,6 +185,7 @@ export default function LogisticsGrid({
   onAddRow,
   onDeleteRow,
   onToggleWarehousePrepared,
+  onConfirmAllPrepared,
   onWarehouseComandaClick,
   updating,
   filterRole,
@@ -192,6 +196,7 @@ export default function LogisticsGrid({
   allowedWarehouses = [],
   visibleWarehouseCodes,
   canMarkNotApplicable = false,
+  canConfirmAllPrepared = false,
   currentUserId,
   currentUserName,
 }: LogisticsGridProps) {
@@ -239,7 +244,9 @@ export default function LogisticsGrid({
             currentUserName={currentUserName}
             onRefresh={onRefresh}
             onToggleWarehousePrepared={onToggleWarehousePrepared}
+            onConfirmAllPrepared={onConfirmAllPrepared}
             canMarkNotApplicable={canMarkNotApplicable}
+            canConfirmAllPrepared={canConfirmAllPrepared}
             onWarehouseComandaClick={onWarehouseComandaClick}
           />
         ) : (
@@ -359,6 +366,43 @@ function WarehouseComandaCard({
   )
 }
 
+function PreparationReadyConfirmation({
+  event,
+  onConfirm,
+}: {
+  event: LogisticsEventPrepRow
+  onConfirm?: (rowId: string, confirmed: boolean) => void
+}) {
+  const confirmed = event.PreparacioConfirmada === true
+  const audit = [event.PreparacioConfirmadaPerNom, event.PreparacioConfirmadaAt
+    ? new Date(event.PreparacioConfirmadaAt).toLocaleString('ca-ES')
+    : ''].filter(Boolean).join(' · ')
+
+  return (
+    <button
+      type="button"
+      title={
+        confirmed
+          ? audit || 'Preparació confirmada'
+          : 'Confirma que ja es pot començar a expedir'
+      }
+      onClick={() => {
+        if (confirmed && !window.confirm('Vols retirar la confirmació de tot preparat?')) return
+        onConfirm?.(event.id, !confirmed)
+      }}
+      className={cn(
+        'inline-flex min-h-9 items-center gap-2 rounded-lg px-3 py-2 text-xs font-bold transition',
+        confirmed
+          ? 'bg-emerald-600 text-white hover:bg-emerald-700'
+          : 'bg-indigo-600 text-white hover:bg-indigo-700'
+      )}
+    >
+      <BadgeCheck className="h-4 w-4" />
+      {confirmed ? 'Tot preparat confirmat' : 'Confirmar tot preparat'}
+    </button>
+  )
+}
+
 function WorkerGroupedView({
   events,
   warehouseTasks,
@@ -369,7 +413,9 @@ function WorkerGroupedView({
   currentUserName,
   onRefresh,
   onToggleWarehousePrepared,
+  onConfirmAllPrepared,
   canMarkNotApplicable,
+  canConfirmAllPrepared,
   onWarehouseComandaClick,
 }: {
   events: LogisticsEventPrepRow[]
@@ -386,7 +432,9 @@ function WorkerGroupedView({
     state: PreparationWarehouseState,
     reason?: string
   ) => void
+  onConfirmAllPrepared?: (rowId: string, confirmed: boolean) => void
   canMarkNotApplicable: boolean
+  canConfirmAllPrepared: boolean
   onWarehouseComandaClick?: (task: LogisticsWarehousePrepRow) => void
 }) {
   const hasVisibleWarehouses = visibleWarehouses.length > 0
@@ -547,6 +595,12 @@ function WorkerGroupedView({
                             onToggle={onToggleWarehousePrepared}
                             canMarkNotApplicable={canMarkNotApplicable}
                           />
+                          {canConfirmAllPrepared ? (
+                            <PreparationReadyConfirmation
+                              event={ev}
+                              onConfirm={onConfirmAllPrepared}
+                            />
+                          ) : null}
                           {hasAssignedWarehouses ? (
                             <PreparationFormDialog
                               event={ev}
@@ -623,6 +677,14 @@ function WorkerGroupedView({
                                 onToggle={onToggleWarehousePrepared}
                                 canMarkNotApplicable={canMarkNotApplicable}
                               />
+                              {canConfirmAllPrepared ? (
+                                <div className="mt-2">
+                                  <PreparationReadyConfirmation
+                                    event={ev}
+                                    onConfirm={onConfirmAllPrepared}
+                                  />
+                                </div>
+                              ) : null}
                               {hasAssignedWarehouses ? (
                                 <div className="mt-2">
                                   <PreparationFormDialog

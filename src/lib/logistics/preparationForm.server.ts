@@ -414,6 +414,13 @@ export async function savePreparationForm(params: {
       },
       { merge: false }
     )
+    const confirmationReset = {
+      PreparacioConfirmada: false,
+      PreparacioConfirmadaAt: '',
+      PreparacioConfirmadaPerUserId: '',
+      PreparacioConfirmadaPerNom: '',
+      updatedAt: new Date(now).toISOString(),
+    }
     if (form.status === 'completed') {
       transaction.update(source.ref, {
         [`PreparacioMagatzems.${params.warehouseCode}`]: {
@@ -422,8 +429,10 @@ export async function savePreparationForm(params: {
           at: new Date(now).toISOString(),
           status: 'completed',
         },
-        updatedAt: new Date(now).toISOString(),
+        ...confirmationReset,
       })
+    } else {
+      transaction.update(source.ref, confirmationReset)
     }
   })
 

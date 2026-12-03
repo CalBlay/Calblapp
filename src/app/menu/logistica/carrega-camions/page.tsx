@@ -251,6 +251,9 @@ function LoadingEventCard({
               <Truck className="h-4 w-4" /> {event.eventCode || 'Sense codi'}
             </div>
             <h2 className="mt-1 text-lg font-bold text-slate-950 sm:text-xl">{event.eventName}</h2>
+            {event.serviceName ? (
+              <p className="mt-0.5 text-sm font-semibold text-slate-700">{event.serviceName}</p>
+            ) : null}
             <p className="mt-1 text-sm text-slate-600">
               {formatDateTime(event.startKey)} → {formatDateTime(event.endKey)}
               {event.location ? ` · ${event.location}` : ''}
@@ -371,6 +374,25 @@ function LoadingEventCard({
             ) : null}
           </div>
           <div className="flex flex-wrap items-center justify-end gap-2">
+            {event.readyForDispatch ? (
+              <span
+                className="inline-flex items-center gap-1.5 rounded-full bg-indigo-600 px-3 py-1.5 text-sm font-bold text-white"
+                title={[
+                  'Preparació confirmada: ja es pot expedir',
+                  event.readyForDispatchByName,
+                  event.readyForDispatchAt
+                    ? new Date(event.readyForDispatchAt).toLocaleString('ca-ES')
+                    : '',
+                ].filter(Boolean).join(' · ')}
+              >
+                <CheckCircle2 className="h-4 w-4" />
+                Preparació confirmada · Es pot expedir
+              </span>
+            ) : (
+              <span className="rounded-full bg-slate-100 px-3 py-1.5 text-sm font-bold text-slate-600">
+                Pendent de confirmació
+              </span>
+            )}
             <span className="rounded-full bg-emerald-100 px-3 py-1.5 text-sm font-bold text-emerald-800">
               {event.loadedCount}/{event.loadableCount} carregat
             </span>

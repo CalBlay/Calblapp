@@ -571,10 +571,10 @@ export default function PreparationFormDialog({
           </div>
 
           <div className="flex flex-col gap-2 border-t bg-white p-3 sm:flex-row sm:items-center sm:p-4">
-            <div className={cn('text-sm font-semibold sm:mr-auto', dirty ? 'text-amber-700' : message.includes('correctament') ? 'text-emerald-700' : 'text-slate-500')}>
+            <Button type="button" variant="outline" className="h-12 gap-2 sm:mr-auto" disabled={saving || loading} onClick={() => void save('draft')}><Save className="h-4 w-4" /> Desar esborrany</Button>
+            <div className={cn('text-sm font-semibold sm:px-4 sm:text-center', dirty ? 'text-amber-700' : message.includes('correctament') ? 'text-emerald-700' : 'text-slate-500')}>
               {dirty ? 'Canvis sense desar' : message}
             </div>
-            <Button type="button" variant="outline" className="h-12 gap-2" disabled={saving || loading} onClick={() => void save('draft')}><Save className="h-4 w-4" /> Desar esborrany</Button>
             <Button type="button" className="h-12 bg-emerald-600 text-white hover:bg-emerald-700" disabled={saving || loading} onClick={() => void save('completed')}>{saving ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null} Finalitzar preparació</Button>
           </div>
         </DialogContent>

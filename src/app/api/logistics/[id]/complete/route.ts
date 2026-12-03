@@ -153,6 +153,10 @@ export async function PATCH(req: NextRequest, ctx: { params: Promise<{ id: strin
       PreparacioFetaAt: legacyDone ? nowIso : '',
       PreparacioFetaPerUserId: legacyDone ? auth.userId : '',
       PreparacioFetaPerNom: legacyDone ? auth.userName : '',
+      PreparacioConfirmada: false,
+      PreparacioConfirmadaAt: '',
+      PreparacioConfirmadaPerUserId: '',
+      PreparacioConfirmadaPerNom: '',
       updatedAt: nowIso,
     })
 
