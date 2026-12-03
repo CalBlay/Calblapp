@@ -523,6 +523,7 @@ export default function AllergensSearchPage() {
             const traces = allAllergenItems.filter(
               allergen => plat.allergens?.[allergen.key] === 'T'
             )
+            const hasAllergenDetails = positives.length > 0 || traces.length > 0
             const metaParts = [plat.code, plat.familyLabel, plat.categoryLabel].filter(Boolean)
             const visibleMenus = menus.slice(0, 3)
 
@@ -533,7 +534,7 @@ export default function AllergensSearchPage() {
               >
                 <div className="md:hidden">
                   <div className="min-w-0">
-                    <h2 className="truncate text-base font-semibold leading-5 text-slate-900">
+                    <h2 className="break-words text-base font-semibold leading-5 text-slate-900 [overflow-wrap:anywhere]">
                       {name}
                     </h2>
 
@@ -582,11 +583,17 @@ export default function AllergensSearchPage() {
                 </div>
 
                 <div className="hidden h-full md:block">
-                <div className="grid h-full grid-cols-[minmax(0,1.05fr)_minmax(0,0.95fr)] gap-4">
-                  <div className="min-w-0">
-                    <h2 className="truncate text-[15px] font-semibold leading-5 text-slate-900 lg:text-lg lg:leading-6">
-                      {name}
-                    </h2>
+                  <div
+                    className={`grid h-full gap-4 ${
+                      hasAllergenDetails
+                        ? 'grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)]'
+                        : 'grid-cols-1'
+                    }`}
+                  >
+                    <div className="min-w-0">
+                      <h2 className="break-words text-[15px] font-semibold leading-5 text-slate-900 [overflow-wrap:anywhere] lg:text-lg lg:leading-6">
+                        {name}
+                      </h2>
 
                     {metaParts.length > 0 ? (
                       <p className="mt-1 truncate text-[11px] text-slate-500 lg:text-xs">
@@ -633,7 +640,8 @@ export default function AllergensSearchPage() {
                     )}
                   </div>
 
-                  <div className="space-y-3 border-l border-slate-100 pl-4">
+                    {hasAllergenDetails ? (
+                      <div className="space-y-3 border-l border-slate-100 pl-4">
                     {positives.length > 0 ? (
                       <div>
                         <p className="mb-1 text-[11px] font-semibold uppercase tracking-[0.14em] text-slate-500">
@@ -669,8 +677,9 @@ export default function AllergensSearchPage() {
                         </div>
                       </div>
                     ) : null}
+                      </div>
+                    ) : null}
                   </div>
-                </div>
                 </div>
               </article>
             )
