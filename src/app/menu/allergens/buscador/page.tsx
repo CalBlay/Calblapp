@@ -111,7 +111,7 @@ function PlatTranslations({ plat, displayName }: { plat: Plat; displayName: stri
   return (
     <div className="mt-1 space-y-0.5 text-xs leading-4 text-slate-500">
       {translations.map(item => (
-        <p key={item.language} className="line-clamp-2">
+        <p key={item.language} className="break-words [overflow-wrap:anywhere]">
           <span className="font-semibold text-slate-600">{item.language}:</span>{' '}
           {item.value}
         </p>
