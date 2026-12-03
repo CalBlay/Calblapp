@@ -37,6 +37,7 @@ export default function PreparationWarehouseToggles({
   rowId,
   completionMap,
   allowedWarehouses,
+  editableWarehouseCodes,
   onToggle,
   canMarkNotApplicable = false,
   readOnly = false,
@@ -44,6 +45,7 @@ export default function PreparationWarehouseToggles({
   rowId: string
   completionMap?: PreparationWarehouseCompletionMap
   allowedWarehouses: AllowedPreparationWarehouse[]
+  editableWarehouseCodes?: PreparationWarehouseCode[]
   onToggle?: ToggleHandler
   canMarkNotApplicable?: boolean
   readOnly?: boolean
@@ -58,12 +60,19 @@ export default function PreparationWarehouseToggles({
         const entry = map[code]
         const notApplicable = entry?.status === 'not_applicable'
         const done = Boolean(entry?.at) && !notApplicable
+        const canEdit = editableWarehouseCodes?.includes(code) ?? true
 
-        if (readOnly) {
+        if (readOnly || !canEdit) {
           return (
             <span
               key={`${rowId}-${code}`}
-              title={notApplicable && entry ? notApplicableAuditTitle(entry) : undefined}
+              title={
+                notApplicable && entry
+                  ? notApplicableAuditTitle(entry)
+                  : !canEdit
+                    ? `${label}: només consulta`
+                    : undefined
+              }
               className={cn(
                 'inline-flex items-center gap-1 rounded-full px-2 py-1 text-[10px] font-bold uppercase tracking-wide',
                 notApplicable

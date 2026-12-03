@@ -98,7 +98,7 @@ interface LogisticsGridProps {
   initialEnd?: string
   locationOptions?: string[]
   allowedWarehouses?: AllowedPreparationWarehouse[]
-  showAllWarehouses?: boolean
+  visibleWarehouseCodes?: PreparationWarehouseCode[]
   canMarkNotApplicable?: boolean
   currentUserId?: string
   currentUserName?: string
@@ -190,17 +190,16 @@ export default function LogisticsGrid({
   initialStart,
   initialEnd,
   allowedWarehouses = [],
-  showAllWarehouses = false,
+  visibleWarehouseCodes,
   canMarkNotApplicable = false,
   currentUserId,
   currentUserName,
 }: LogisticsGridProps) {
-  const displayWarehouses = showAllWarehouses
-    ? PREPARATION_WAREHOUSE_CODES.map((code) => ({
+  const displayWarehouseCodes = visibleWarehouseCodes ?? PREPARATION_WAREHOUSE_CODES
+  const displayWarehouses = displayWarehouseCodes.map((code) => ({
         code,
         label: PREPARATION_WAREHOUSE_LABELS[code],
       }))
-    : allowedWarehouses
 
   return (
     <div className="mt-4 w-full overflow-hidden rounded-xl border bg-white shadow-sm">
@@ -234,7 +233,8 @@ export default function LogisticsGrid({
             events={rows}
             warehouseTasks={warehouseTasks}
             loading={loading}
-            allowedWarehouses={displayWarehouses}
+            visibleWarehouses={displayWarehouses}
+            editableWarehouses={allowedWarehouses}
             currentUserId={currentUserId}
             currentUserName={currentUserName}
             onRefresh={onRefresh}
@@ -363,7 +363,8 @@ function WorkerGroupedView({
   events,
   warehouseTasks,
   loading,
-  allowedWarehouses,
+  visibleWarehouses,
+  editableWarehouses,
   currentUserId,
   currentUserName,
   onRefresh,
@@ -374,7 +375,8 @@ function WorkerGroupedView({
   events: LogisticsEventPrepRow[]
   warehouseTasks: LogisticsWarehousePrepRow[]
   loading: boolean
-  allowedWarehouses: AllowedPreparationWarehouse[]
+  visibleWarehouses: AllowedPreparationWarehouse[]
+  editableWarehouses: AllowedPreparationWarehouse[]
   currentUserId?: string
   currentUserName?: string
   onRefresh: () => void
@@ -387,7 +389,12 @@ function WorkerGroupedView({
   canMarkNotApplicable: boolean
   onWarehouseComandaClick?: (task: LogisticsWarehousePrepRow) => void
 }) {
-  const hasAssignedWarehouses = allowedWarehouses.length > 0
+  const hasVisibleWarehouses = visibleWarehouses.length > 0
+  const hasAssignedWarehouses = editableWarehouses.length > 0
+  const editableWarehouseCodes = useMemo(
+    () => editableWarehouses.map(({ code }) => code),
+    [editableWarehouses]
+  )
   const groups = useMemo(
     () => buildDayGroups(events, warehouseTasks),
     [events, warehouseTasks]
@@ -397,9 +404,9 @@ function WorkerGroupedView({
       computeWorkerPreparationSummary(events, {
         userId: currentUserId,
         userName: currentUserName,
-        warehouseCodes: allowedWarehouses.map((warehouse) => warehouse.code),
+        warehouseCodes: editableWarehouseCodes,
       }),
-    [allowedWarehouses, currentUserId, currentUserName, events]
+    [editableWarehouseCodes, currentUserId, currentUserName, events]
   )
 
   if (loading) {
@@ -527,7 +534,7 @@ function WorkerGroupedView({
                       <div className="mt-1 text-xs text-slate-600 line-clamp-2">
                         {ev.Ubicacio || 'Sense ubicació'}
                       </div>
-                      {hasAssignedWarehouses ? (
+                      {hasVisibleWarehouses ? (
                         <div className="mt-3 space-y-2">
                           <div className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">
                             Magatzems
@@ -535,15 +542,18 @@ function WorkerGroupedView({
                           <PreparationWarehouseToggles
                             rowId={ev.id}
                             completionMap={ev.PreparacioMagatzems}
-                            allowedWarehouses={allowedWarehouses}
+                            allowedWarehouses={visibleWarehouses}
+                            editableWarehouseCodes={editableWarehouseCodes}
                             onToggle={onToggleWarehousePrepared}
                             canMarkNotApplicable={canMarkNotApplicable}
                           />
-                          <PreparationFormDialog
-                            event={ev}
-                            allowedWarehouses={allowedWarehouses}
-                            onSaved={onRefresh}
-                          />
+                          {hasAssignedWarehouses ? (
+                            <PreparationFormDialog
+                              event={ev}
+                              allowedWarehouses={editableWarehouses}
+                              onSaved={onRefresh}
+                            />
+                          ) : null}
                         </div>
                       ) : null}
                     </div>
@@ -564,7 +574,7 @@ function WorkerGroupedView({
                         <th className="w-16 px-3 py-2 text-left">Pax</th>
                         <th className="w-28 px-3 py-2 text-left">Data event</th>
                         <th className="w-24 px-3 py-2 text-left">Hora event</th>
-                        {hasAssignedWarehouses ? (
+                        {hasVisibleWarehouses ? (
                           <th className="px-3 py-2 text-left">Magatzems</th>
                         ) : null}
                       </tr>
@@ -603,22 +613,25 @@ function WorkerGroupedView({
                             {displayEventDate(ev) ? formatDayMonthValue(displayEventDate(ev), '--/--') : '--/--'}
                           </td>
                           <td className="px-3 py-2 text-slate-700">{displayEventTime(ev) || '--:--'}</td>
-                          {hasAssignedWarehouses ? (
+                          {hasVisibleWarehouses ? (
                             <td className="px-3 py-2">
                               <PreparationWarehouseToggles
                                 rowId={ev.id}
                                 completionMap={ev.PreparacioMagatzems}
-                                allowedWarehouses={allowedWarehouses}
+                                allowedWarehouses={visibleWarehouses}
+                                editableWarehouseCodes={editableWarehouseCodes}
                                 onToggle={onToggleWarehousePrepared}
                                 canMarkNotApplicable={canMarkNotApplicable}
                               />
-                              <div className="mt-2">
-                                <PreparationFormDialog
-                                  event={ev}
-                                  allowedWarehouses={allowedWarehouses}
-                                  onSaved={onRefresh}
-                                />
-                              </div>
+                              {hasAssignedWarehouses ? (
+                                <div className="mt-2">
+                                  <PreparationFormDialog
+                                    event={ev}
+                                    allowedWarehouses={editableWarehouses}
+                                    onSaved={onRefresh}
+                                  />
+                                </div>
+                              ) : null}
                             </td>
                           ) : null}
                         </tr>

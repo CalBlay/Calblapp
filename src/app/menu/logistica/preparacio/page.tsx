@@ -903,7 +903,7 @@ export default function LogisticsPage() {
           filterRole={showPreparerView ? 'Treballador' : parseRoleForPreparationFilters(role)}
           locationOptions={locationOptions}
           allowedWarehouses={allowedWarehouses}
-          showAllWarehouses={canEditPreparationList}
+          visibleWarehouseCodes={isDecoPreparation ? ['DECO'] : undefined}
           canMarkNotApplicable={isLogisticsSupervisor}
           filterModeDefault={showPreparerView ? 'day' : filterMode}
           initialStart={dateRange?.start}
