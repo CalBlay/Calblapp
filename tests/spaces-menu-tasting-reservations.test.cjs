@@ -142,6 +142,7 @@ test('agrupa en una targeta els tastos del mateix centre, dia i hora i suma els 
   assert.equal(grouped.length, 1)
   assert.equal(grouped[0].eventName, 'Proves de menú')
   assert.equal(grouped[0].numPax, 20)
+  assert.equal(grouped[0].projectOpportunityCount, 2)
   assert.equal(grouped[0].stage, 'verd')
   assert.deepEqual(
     grouped[0].menuTastingDetails.map(({ code, numPax }) => ({ code, numPax })),

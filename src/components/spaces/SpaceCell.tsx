@@ -18,6 +18,7 @@ export interface SpaceCellEvent {
   reason?: string
   warning?: boolean
   cancelled?: boolean
+  projectOpportunityCount?: number
   multiSpaceCount?: number
   spaceNames?: string[]
 }
@@ -49,6 +50,7 @@ export default function SpaceCell({ event }: SpaceCellProps) {
   const hasWarning = event.warning ?? false
   const reason = event.reason ?? ''
   const isCancelled = event.cancelled === true
+  const projectOpportunityCount = event.projectOpportunityCount ?? 0
   const multiSpaceCount = event.multiSpaceCount ?? 0
   const spaceNames = event.spaceNames ?? []
 
@@ -153,13 +155,20 @@ export default function SpaceCell({ event }: SpaceCellProps) {
       )}
 
       {/* PAX */}
-      {numPax > 0 && (
+      {(numPax > 0 || projectOpportunityCount > 0) && (
         <span
           className={`text-[10px] lg:text-[11px] font-medium opacity-80 ${
             isDiscarded ? 'text-red-700' : ''
           }`}
         >
-          {numPax} pax
+          {numPax > 0 ? `${numPax} pax` : ''}
+          {projectOpportunityCount > 0
+            ? `${numPax > 0 ? ' · ' : ''}${projectOpportunityCount} ${
+                projectOpportunityCount === 1
+                  ? 'projecte/oportunitat'
+                  : 'projectes/oportunitats'
+              }`
+            : ''}
         </span>
       )}
     </div>

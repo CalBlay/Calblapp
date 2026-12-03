@@ -53,6 +53,7 @@ function adaptEventForCell(ev: RawSpaceEvent) {
     NumPax: readNumber(ev.NumPax, Number.NaN),
     StageGroup: readStage(ev.StageGroup, readStage(ev.stage)),
     cancelled: ev.cancelled === true,
+    projectOpportunityCount: readNumber(ev.projectOpportunityCount),
     multiSpaceCount: readNumber(ev.multiSpaceCount),
     spaceNames: Array.isArray(ev.spaceNames) ? ev.spaceNames.map(String) : [],
   }
@@ -284,6 +285,7 @@ export default function SpaceGrid({
                               numPax: Number.isFinite(cellEvent.NumPax) ? cellEvent.NumPax : 0,
                               stage: cellEvent.StageGroup,
                               cancelled: cellEvent.cancelled,
+                              projectOpportunityCount: cellEvent.projectOpportunityCount,
                               multiSpaceCount: cellEvent.multiSpaceCount,
                               spaceNames: cellEvent.spaceNames,
                             }}
