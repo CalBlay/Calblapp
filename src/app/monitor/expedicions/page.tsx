@@ -498,7 +498,7 @@ function LoadingCard({ row, expanded }: { row: LoadingMonitorRow; expanded: bool
 
           {row.summaryBadges.length ? (
             <div className="mt-3 flex flex-wrap gap-2">
-              {row.summaryBadges.slice(0, expanded ? 11 : 7).map((badge) => (
+              {row.summaryBadges.map((badge) => (
                 <span
                   key={badge.key}
                   className={cn('inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-sm font-black', BADGE_STYLES[badge.key])}
@@ -725,7 +725,7 @@ function buildPreparationRows(data: MonitorData): PreparationMonitorRow[] {
       ].filter(Boolean)
       return {
         id: row.id,
-        time: String(row.PreparacioHora || row.HoraInici || '').slice(0, 5),
+        time: String(row.PreparacioHora || '').slice(0, 5),
         code: String(row.EventCode || '').trim(),
         name: String(row.PreparacioNomEvent || row.NomEvent || '').trim(),
         location: String(row.Ubicacio || '').trim(),
@@ -755,10 +755,8 @@ function buildLoadingRows(data: MonitorData): LoadingMonitorRow[] {
     if (!key) continue
     boardByCode.set(key, [...(boardByCode.get(key) || []), item])
   }
-  const representedCodes = new Set<string>()
   const rows: LoadingMonitorRow[] = data.loadingEvents.map((event) => {
     const codeKey = normalizedKey(event.eventCode)
-    if (codeKey) representedCodes.add(codeKey)
     const prep = prepByCode.get(codeKey)
     const boardItems = boardByCode.get(codeKey) || []
     const plates = [...new Set(boardItems.flatMap((item) => item.vehicles || []).map((vehicle) => String(vehicle.plate || '').trim()).filter(Boolean))]
@@ -785,34 +783,7 @@ function buildLoadingRows(data: MonitorData): LoadingMonitorRow[] {
     }
   })
 
-  for (const prep of data.loadingPreparations) {
-    const codeKey = normalizedKey(prep.EventCode)
-    if (codeKey && representedCodes.has(codeKey)) continue
-    const boardItems = boardByCode.get(codeKey) || []
-    const plates = [...new Set(boardItems.flatMap((item) => item.vehicles || []).map((vehicle) => String(vehicle.plate || '').trim()).filter(Boolean))]
-    rows.push({
-      id: `planned:${prep.id}`,
-      time: String(boardItems.find((item) => item.startTime)?.startTime || prep.HoraInici || '').slice(0, 5),
-      code: prep.EventCode,
-      name: prep.PreparacioNomEvent || prep.NomEvent,
-      location: prep.Ubicacio,
-      plates,
-      loadedCount: 0,
-      loadableCount: 0,
-      pendingCount: 0,
-      observations: String(prep.PreparacioObservacions || '').trim() ? [String(prep.PreparacioObservacions).trim()] : [],
-      summaryBadges: [],
-      hasChecklist: false,
-    })
-  }
-
   return rows
-    .filter((row) => !(
-      row.hasChecklist &&
-      row.loadableCount > 0 &&
-      row.loadedCount === row.loadableCount &&
-      row.pendingCount === 0
-    ))
     .sort((left, right) => (left.time || '99:99').localeCompare(right.time || '99:99') || left.name.localeCompare(right.name, 'ca'))
 }
 
