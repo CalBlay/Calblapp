@@ -2,7 +2,7 @@ import { createHash, randomBytes } from 'node:crypto'
 import { FieldValue } from 'firebase-admin/firestore'
 import { NextRequest, NextResponse } from 'next/server'
 import { firestoreAdmin } from '@/lib/firebaseAdmin'
-import { requireTastMenuAdmin } from '@/lib/server/tastMenuAdmin'
+import { requireTastMenuEdit } from '@/lib/server/tastMenuAdmin'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
@@ -16,7 +16,7 @@ export async function POST(
   req: NextRequest,
   context: { params: Promise<{ id: string }> },
 ) {
-  const access = await requireTastMenuAdmin()
+  const access = await requireTastMenuEdit()
   if (!access.ok) return access.res
 
   const { id } = await context.params
@@ -74,7 +74,7 @@ export async function DELETE(
   _req: NextRequest,
   context: { params: Promise<{ id: string }> },
 ) {
-  const access = await requireTastMenuAdmin()
+  const access = await requireTastMenuEdit()
   if (!access.ok) return access.res
 
   const { id } = await context.params

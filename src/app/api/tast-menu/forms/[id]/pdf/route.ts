@@ -1,7 +1,7 @@
 import { FieldValue } from 'firebase-admin/firestore'
 import { NextRequest, NextResponse } from 'next/server'
 import { firestoreAdmin, storageAdmin } from '@/lib/firebaseAdmin'
-import { requireTastMenuAdmin } from '@/lib/server/tastMenuAdmin'
+import { requireTastMenuEdit, requireTastMenuView } from '@/lib/server/tastMenuAdmin'
 import { generateMenuTastingPdf } from '@/lib/tastMenu/pdf'
 import { sanitizeMenuTastingSelection } from '@/lib/tastMenu/selection'
 import type {
@@ -19,7 +19,7 @@ export async function POST(
   req: NextRequest,
   context: { params: Promise<{ id: string }> },
 ) {
-  const access = await requireTastMenuAdmin()
+  const access = await requireTastMenuEdit()
   if (!access.ok) return access.res
 
   const { id } = await context.params
@@ -116,7 +116,7 @@ export async function GET(
   req: NextRequest,
   context: { params: Promise<{ id: string }> },
 ) {
-  const access = await requireTastMenuAdmin()
+  const access = await requireTastMenuView()
   if (!access.ok) return access.res
 
   const { id } = await context.params

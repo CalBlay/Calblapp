@@ -6,7 +6,7 @@ import {
   TASTING_CATALOG_SEED_DATE,
   tastingCatalogSeedSummaries,
 } from '@/lib/tastMenu/catalogSeed'
-import { requireTastMenuAdmin } from '@/lib/server/tastMenuAdmin'
+import { requireTastMenuEdit, requireTastMenuView } from '@/lib/server/tastMenuAdmin'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
@@ -27,7 +27,7 @@ const serializeCatalog = (doc: FirebaseFirestore.QueryDocumentSnapshot) => {
 }
 
 export async function GET() {
-  const access = await requireTastMenuAdmin()
+  const access = await requireTastMenuView()
   if (!access.ok) return access.res
 
   const snapshot = await firestoreAdmin.collection(COLLECTION).get()
@@ -47,7 +47,7 @@ export async function GET() {
 }
 
 export async function POST(req: NextRequest) {
-  const access = await requireTastMenuAdmin()
+  const access = await requireTastMenuEdit()
   if (!access.ok) return access.res
 
   const body = await req.json().catch(() => ({}))

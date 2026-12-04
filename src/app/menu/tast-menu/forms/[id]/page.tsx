@@ -24,7 +24,6 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
-import { normalizeRole } from '@/lib/roles'
 import { cn } from '@/lib/utils'
 import type {
   MenuTastingCatalogSnapshot,
@@ -38,6 +37,13 @@ const fetcher = async (url: string) => {
   if (!response.ok) throw new Error(String(json?.error || 'No s’ha pogut carregar l’esborrany.'))
   return json
 }
+
+type UiPermissionsResponse = {
+  map?: Record<string, boolean>
+  edit?: Record<string, boolean>
+}
+
+const TAST_MENU_PATH = '/menu/tast-menu'
 
 const emptySelection = (catalog: MenuTastingCatalogSnapshot): MenuTastingSelection => ({
   optionId: catalog.options[0]?.id || '',
@@ -66,9 +72,14 @@ export default function TastingDraftPage() {
   const params = useParams<{ id: string }>()
   const router = useRouter()
   const { data: session, status } = useSession()
-  const isAdmin = normalizeRole(session?.user?.role) === 'admin'
   const formId = String(params?.id || '')
-  const enabled = status === 'authenticated' && isAdmin && Boolean(formId)
+  const permissionsQuery = useSWR<UiPermissionsResponse>(
+    status === 'authenticated' ? '/api/permissions/ui' : null,
+    fetcher,
+  )
+  const canView = permissionsQuery.data?.map?.[TAST_MENU_PATH] === true
+  const canManage = permissionsQuery.data?.edit?.[TAST_MENU_PATH] === true
+  const enabled = status === 'authenticated' && canView && Boolean(formId)
   const query = useSWR<{ form: MenuTastingForm }>(
     enabled ? `/api/tast-menu/forms/${encodeURIComponent(formId)}` : null,
     fetcher,
@@ -85,8 +96,8 @@ export default function TastingDraftPage() {
   useEffect(() => {
     if (status === 'loading') return
     if (!session?.user) router.replace('/login')
-    else if (!isAdmin) router.replace('/menu')
-  }, [status, session?.user, isAdmin, router])
+    else if (permissionsQuery.data && !canView) router.replace('/menu')
+  }, [status, session?.user, permissionsQuery.data, canView, router])
 
   useEffect(() => {
     if (!catalog || selection) return
@@ -133,7 +144,7 @@ export default function TastingDraftPage() {
     && selection.stands.length === activeOption.stands
     && dishesComplete,
   )
-  const canEdit = form?.status === 'draft' || form?.status === 'submitted' || form?.status === 'under_review'
+  const formCanEdit = form?.status === 'draft' || form?.status === 'submitted' || form?.status === 'under_review'
 
   const toggleAperitiu = (index: number) => {
     setMessage(null)
@@ -321,10 +332,16 @@ export default function TastingDraftPage() {
     }
   }
 
-  if (status === 'loading' || (status === 'authenticated' && !isAdmin)) {
+  if (
+    status === 'loading'
+    || (status === 'authenticated' && !permissionsQuery.data && !permissionsQuery.error)
+  ) {
     return <LoadingState text="Comprovant l’accés…" />
   }
-  if (!session?.user || !isAdmin) return null
+  if (permissionsQuery.error) {
+    return <ErrorState text={permissionsQuery.error.message} onBack={() => router.push('/menu')} />
+  }
+  if (!session?.user || !canView) return null
   if (query.error) return <ErrorState text={query.error.message} onBack={() => router.push('/menu/tast-menu')} />
   if (query.isLoading || !form) return <LoadingState text="Carregant l’esborrany…" />
   if (!catalog || !selection || !activeOption) {
@@ -366,7 +383,7 @@ export default function TastingDraftPage() {
               </div>
             </div>
           </div>
-          <Button type="button" onClick={() => void save()} disabled={saving || !canEdit} className="bg-amber-600 text-white hover:bg-amber-700">
+          <Button type="button" onClick={() => void save()} disabled={saving || !canManage || !formCanEdit} className="bg-amber-600 text-white hover:bg-amber-700">
             {saving ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Save className="mr-2 h-4 w-4" />}
             {form.status === 'submitted' || form.status === 'under_review' ? 'Guardar correccions' : 'Desar esborrany'}
           </Button>
@@ -387,6 +404,7 @@ export default function TastingDraftPage() {
               <input
                 type="checkbox"
                 checked={selection.welcome}
+                disabled={!canManage || !formCanEdit}
                 onChange={(event) => setSelection((current) => current
                   ? { ...current, welcome: event.target.checked }
                   : current)}
@@ -399,7 +417,7 @@ export default function TastingDraftPage() {
             </label>
           </div>
           {!publicUrl ? (
-            <Button type="button" onClick={() => void generateLink()} disabled={linkBusy || form.status === 'submitted'} className="bg-sky-700 text-white hover:bg-sky-800">
+            <Button type="button" onClick={() => void generateLink()} disabled={!canManage || linkBusy || form.status === 'submitted'} className="bg-sky-700 text-white hover:bg-sky-800">
               {linkBusy ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Link2 className="mr-2 h-4 w-4" />}
               Generar i copiar enllaç
             </Button>
@@ -419,10 +437,10 @@ export default function TastingDraftPage() {
             </div>
             {!form.submittedAt && form.status !== 'approved' ? (
               <div className="flex flex-wrap gap-2">
-                <Button type="button" variant="outline" size="sm" onClick={() => void generateLink(true)} disabled={linkBusy}>
+                <Button type="button" variant="outline" size="sm" onClick={() => void generateLink(true)} disabled={!canManage || linkBusy}>
                   <RotateCw className="mr-2 h-4 w-4" /> Regenerar
                 </Button>
-                <Button type="button" variant="outline" size="sm" onClick={() => void deactivateLink()} disabled={linkBusy} className="text-red-700 hover:bg-red-50 hover:text-red-800">
+                <Button type="button" variant="outline" size="sm" onClick={() => void deactivateLink()} disabled={!canManage || linkBusy} className="text-red-700 hover:bg-red-50 hover:text-red-800">
                   Desactivar enllaç
                 </Button>
               </div>
@@ -461,7 +479,7 @@ export default function TastingDraftPage() {
                 Descarregar PDF
               </Button>
             ) : null}
-            <Button type="button" onClick={() => void generatePdf()} disabled={!selectionComplete || saving || pdfBusy} className="bg-violet-700 text-white hover:bg-violet-800">
+            <Button type="button" onClick={() => void generatePdf()} disabled={!canManage || !selectionComplete || saving || pdfBusy} className="bg-violet-700 text-white hover:bg-violet-800">
               {pdfBusy ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <FileCheck2 className="mr-2 h-4 w-4" />}
               {form.status === 'approved' ? 'Regenerar PDF' : 'Autoritzar i generar PDF'}
             </Button>
@@ -527,7 +545,7 @@ export default function TastingDraftPage() {
                 <input
                   type="checkbox"
                   checked={checked}
-                  disabled={limitReached}
+                  disabled={!canManage || !formCanEdit || limitReached}
                   onChange={() => toggleAperitiu(index)}
                   className="mt-1 h-5 w-5 shrink-0 rounded border-slate-300 accent-amber-600"
                 />
@@ -580,7 +598,7 @@ export default function TastingDraftPage() {
                   <input
                     type="checkbox"
                     checked={checked}
-                    disabled={catalog.fixedStands || limitReached}
+                    disabled={!canManage || !formCanEdit || catalog.fixedStands || limitReached}
                     onChange={() => toggleStand(index)}
                     className="mt-1 h-5 w-5 shrink-0 rounded border-slate-300 accent-amber-600"
                   />
@@ -600,6 +618,7 @@ export default function TastingDraftPage() {
                     <input
                       type="checkbox"
                       checked={selection.upgrades[upgradeKey]}
+                      disabled={!canManage || !formCanEdit}
                       onChange={(event) => setSelection((current) => current
                         ? { ...current, upgrades: { ...current.upgrades, [upgradeKey]: event.target.checked } }
                         : current)}
@@ -625,6 +644,7 @@ export default function TastingDraftPage() {
                             type="radio"
                             name={`dish-${index}`}
                             checked={selection.dishes[String(index)] === dish}
+                            disabled={!canManage || !formCanEdit}
                             onChange={() => setSelection((current) => current
                               ? { ...current, dishes: { ...current.dishes, [String(index)]: dish } }
                               : current)}
@@ -647,6 +667,7 @@ export default function TastingDraftPage() {
         <p className="mt-1 text-base text-slate-600">Al·lèrgies, intoleràncies, preferències o qualsevol detall que calgui revisar.</p>
         <Textarea
           value={selection.observations}
+          disabled={!canManage || !formCanEdit}
           onChange={(event) => setSelection((current) => current ? { ...current, observations: event.target.value } : current)}
           placeholder="Escriviu aquí les observacions…"
           className="mt-4 min-h-36 text-base"
@@ -659,7 +680,7 @@ export default function TastingDraftPage() {
           <UtensilsCrossed className="h-4 w-4 text-amber-600" />
           {selectionComplete ? 'La selecció compleix totes les regles del menú.' : 'Pots desar ara i continuar completant-la més endavant.'}
         </div>
-        <Button type="button" onClick={() => void save()} disabled={saving || !canEdit} className="bg-amber-600 text-white hover:bg-amber-700">
+        <Button type="button" onClick={() => void save()} disabled={saving || !canManage || !formCanEdit} className="bg-amber-600 text-white hover:bg-amber-700">
           {saving ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Save className="mr-2 h-4 w-4" />}
           {form.status === 'submitted' || form.status === 'under_review' ? 'Guardar correccions' : 'Desar esborrany'}
         </Button>

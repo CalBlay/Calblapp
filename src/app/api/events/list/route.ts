@@ -27,6 +27,7 @@ import {
   eventLocationMatchesScope,
   resolveEventLocationScope,
 } from '@/lib/events/eventLocationScope'
+import { TAST_MENU_UI_PATH } from '@/lib/server/tastMenuAdmin'
 
 const EVENTS_LIST_REVALIDATE_SEC = 90
 
@@ -693,6 +694,7 @@ export async function GET(req: NextRequest) {
     const start = url.searchParams.get('start')
     const end = url.searchParams.get('end')
     const scope = url.searchParams.get('scope') as 'all' | 'mine' | null
+    const isTastMenuConsumer = url.searchParams.get('consumer') === 'tast-menu'
     const qsDeptRaw = url.searchParams.get('department') || ''
     let qsDept = normalize(qsDeptRaw)
     if (qsDept === 'unused') qsDept = ''
@@ -736,17 +738,25 @@ export async function GET(req: NextRequest) {
       role,
       department: sessDept,
     }
-    const canViewEvents = await canViewUiPath({
-      user: permissionUser,
-      path: '/menu/events',
-    })
-    if (!canViewEvents) {
+    const [canViewEvents, canViewTastMenu] = await Promise.all([
+      canViewUiPath({
+        user: permissionUser,
+        path: '/menu/events',
+      }),
+      isTastMenuConsumer
+        ? canViewUiPath({ user: permissionUser, path: TAST_MENU_UI_PATH })
+        : Promise.resolve(false),
+    ])
+    if (!canViewEvents && !canViewTastMenu) {
       return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
     }
-    const hasFullEventsAccess = await canEditUiPath({
+    const canEditEvents = await canEditUiPath({
       user: permissionUser,
       path: '/menu/events',
     })
+    // El consumidor Tast de menú rep únicament PM, però necessita veure-les totes
+    // independentment de l'abast operatiu del mòdul general d'esdeveniments.
+    const hasFullEventsAccess = canEditEvents || canViewTastMenu
     const canViewBudget = await isUiPermissionGranted({
       user: permissionUser,
       permission: PERM.action('/menu/events', 'budget:view'),
@@ -786,11 +796,24 @@ export async function GET(req: NextRequest) {
       locationScope
     )
     const { _log, ...cachedPayload } = cached
+    const consumerPayload = isTastMenuConsumer
+      ? (() => {
+          const events = cachedPayload.events.filter((event) => event.isMenuTasting === true)
+          return {
+            events,
+            responsables: [],
+            responsablesDetailed: [],
+            locations: Array.from(
+              new Set(events.map((event) => String(event.location || '')).filter(Boolean))
+            ),
+          }
+        })()
+      : cachedPayload
     const payload = canViewBudget
-      ? cachedPayload
+      ? consumerPayload
       : {
-          ...cachedPayload,
-          events: cachedPayload.events.map((event) => ({
+          ...consumerPayload,
+          events: consumerPayload.events.map((event) => ({
             ...event,
             importAmount: 0,
           })),

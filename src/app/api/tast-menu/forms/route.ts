@@ -1,7 +1,7 @@
 import { FieldValue, Timestamp } from 'firebase-admin/firestore'
 import { NextRequest, NextResponse } from 'next/server'
 import { firestoreAdmin } from '@/lib/firebaseAdmin'
-import { requireTastMenuAdmin } from '@/lib/server/tastMenuAdmin'
+import { requireTastMenuEdit, requireTastMenuView } from '@/lib/server/tastMenuAdmin'
 import { detectTastingMenuCode, tastingFormDocumentId } from '@/lib/tastMenu/menuCode'
 
 export const runtime = 'nodejs'
@@ -13,7 +13,7 @@ const timestampToIso = (value: unknown) =>
   value instanceof Timestamp ? value.toDate().toISOString() : null
 
 export async function GET() {
-  const access = await requireTastMenuAdmin()
+  const access = await requireTastMenuView()
   if (!access.ok) return access.res
 
   const snapshot = await firestoreAdmin.collection(COLLECTION).get()
@@ -34,7 +34,7 @@ export async function GET() {
 }
 
 export async function POST(req: NextRequest) {
-  const access = await requireTastMenuAdmin()
+  const access = await requireTastMenuEdit()
   if (!access.ok) return access.res
 
   const body = await req.json().catch(() => ({}))

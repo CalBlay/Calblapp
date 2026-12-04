@@ -34,7 +34,6 @@ import {
   type EventLnKey,
 } from '@/lib/events/eventsLnFilter'
 import { corporateFilterBadgeClass } from '@/lib/corporate-filters'
-import { normalizeRole } from '@/lib/roles'
 import { cn } from '@/lib/utils'
 import { detectTastingMenuCode, tastingFormDocumentId } from '@/lib/tastMenu/menuCode'
 import type { MenuTastingCatalog, MenuTastingForm } from '@/lib/tastMenu/types'
@@ -55,6 +54,13 @@ type CatalogResponse = {
   seedDate: string
   seedSummaries: SeedSummary[]
 }
+
+type UiPermissionsResponse = {
+  map?: Record<string, boolean>
+  edit?: Record<string, boolean>
+}
+
+const TAST_MENU_PATH = '/menu/tast-menu'
 
 type SourceEvent = {
   id: string
@@ -211,8 +217,6 @@ function flattenTastingEvents(events: TastingEvent[]): TastingOpportunity[] {
 export default function TastMenuAdminPage() {
   const { data: session, status } = useSession()
   const router = useRouter()
-  const role = normalizeRole(session?.user?.role)
-  const isAdmin = role === 'admin'
   const [tab, setTab] = useState<'tastings' | 'catalogs'>('tastings')
   const [expandedCatalogId, setExpandedCatalogId] = useState<string | null>(null)
   const [editingCatalog, setEditingCatalog] = useState<MenuTastingCatalog | null>(null)
@@ -226,14 +230,20 @@ export default function TastMenuAdminPage() {
   const [selectedLns, setSelectedLns] = useState<EventLnKey[]>([])
   const [selectedCommercial, setSelectedCommercial] = useState('')
   const [smartFiltersKey, setSmartFiltersKey] = useState(0)
+  const permissionsQuery = useSWR<UiPermissionsResponse>(
+    status === 'authenticated' ? '/api/permissions/ui' : null,
+    fetcher,
+  )
+  const canView = permissionsQuery.data?.map?.[TAST_MENU_PATH] === true
+  const canManage = permissionsQuery.data?.edit?.[TAST_MENU_PATH] === true
 
   useEffect(() => {
     if (status === 'loading') return
     if (!session?.user) router.replace('/login')
-    else if (!isAdmin) router.replace('/menu')
-  }, [status, session?.user, isAdmin, router])
+    else if (permissionsQuery.data && !canView) router.replace('/menu')
+  }, [status, session?.user, permissionsQuery.data, canView, router])
 
-  const enabled = status === 'authenticated' && isAdmin
+  const enabled = status === 'authenticated' && canView
   const catalogsQuery = useSWR<CatalogResponse>(enabled ? '/api/tast-menu/catalogs' : null, fetcher)
   const formsQuery = useSWR<{ forms: MenuTastingForm[] }>(
     enabled ? '/api/tast-menu/forms' : null,
@@ -241,7 +251,7 @@ export default function TastMenuAdminPage() {
   )
   const eventsQuery = useSWR<{ events: TastingEvent[] }>(
     enabled
-      ? `/api/events/list?start=${dateRange.start}&end=${dateRange.end}&scope=all`
+      ? `/api/events/list?start=${dateRange.start}&end=${dateRange.end}&scope=all&consumer=tast-menu`
       : null,
     fetcher,
   )
@@ -374,10 +384,16 @@ export default function TastMenuAdminPage() {
       'S’ha creat l’esborrany i ha quedat vinculat a la PM i a l’oportunitat.',
     )
 
-  if (status === 'loading' || (status === 'authenticated' && !isAdmin)) {
+  if (
+    status === 'loading'
+    || (status === 'authenticated' && !permissionsQuery.data && !permissionsQuery.error)
+  ) {
     return <p className="p-6 text-sm text-slate-600">Comprovant l’accés…</p>
   }
-  if (!session?.user || !isAdmin) return null
+  if (permissionsQuery.error) {
+    return <ErrorCard text={permissionsQuery.error.message} />
+  }
+  if (!session?.user || !canView) return null
 
   const loading = catalogsQuery.isLoading || formsQuery.isLoading || eventsQuery.isLoading
 
@@ -385,7 +401,7 @@ export default function TastMenuAdminPage() {
     <main className="flex w-full max-w-none flex-col gap-5 p-3 sm:p-5 lg:px-6 xl:px-8">
       <ModuleHeader
         title="Tast de menú"
-        subtitle="Formularis vinculats a les PM i catàlegs versionats. Accés provisional només per a administradors."
+        subtitle="Formularis vinculats a les PM i catàlegs versionats. Accés controlat des de Configuració → Permisos."
         icon={<UtensilsCrossed className="h-6 w-6 text-amber-700" />}
         actions={
           <Button
@@ -619,7 +635,7 @@ export default function TastMenuAdminPage() {
                         <Button
                           type="button"
                           onClick={() => void createDraft(opportunity)}
-                          disabled={!opportunity.menuCode || !activeCatalog || Boolean(busyKey)}
+                          disabled={!canManage || !opportunity.menuCode || !activeCatalog || Boolean(busyKey)}
                           title={!activeCatalog && opportunity.menuCode ? `Falta activar el catàleg ${opportunity.menuCode}` : undefined}
                           className="w-full bg-amber-600 text-white hover:bg-amber-700"
                         >
@@ -649,7 +665,7 @@ export default function TastMenuAdminPage() {
             <Button
               type="button"
               onClick={() => void importSeed()}
-              disabled={Boolean(busyKey)}
+              disabled={!canManage || Boolean(busyKey)}
               className="mt-4 w-full bg-amber-700 text-white hover:bg-amber-800 sm:mt-0 sm:w-auto"
             >
               {busyKey === 'import-seed' ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <ClipboardList className="mr-2 h-4 w-4" />}
@@ -690,7 +706,7 @@ export default function TastMenuAdminPage() {
 
                       <div className="flex flex-wrap gap-2">
                         {catalog.status === 'draft' ? (
-                          <Button type="button" size="sm" onClick={() => setEditingCatalog(catalog)} disabled={Boolean(busyKey)} className="bg-amber-600 text-white hover:bg-amber-700">
+                          <Button type="button" size="sm" onClick={() => setEditingCatalog(catalog)} disabled={!canManage || Boolean(busyKey)} className="bg-amber-600 text-white hover:bg-amber-700">
                             <Pencil className="mr-2 h-4 w-4" />
                             Editar
                           </Button>
@@ -699,25 +715,25 @@ export default function TastMenuAdminPage() {
                           {expanded ? <ChevronUp className="mr-2 h-4 w-4" /> : <ChevronDown className="mr-2 h-4 w-4" />}
                           {expanded ? 'Amagar' : 'Veure contingut'}
                         </Button>
-                        <Button type="button" variant="outline" size="sm" onClick={() => void duplicateCatalog(catalog)} disabled={Boolean(busyKey)}>
+                        <Button type="button" variant="outline" size="sm" onClick={() => void duplicateCatalog(catalog)} disabled={!canManage || Boolean(busyKey)}>
                           <Copy className="mr-2 h-4 w-4" />
                           Nova versió
                         </Button>
                         {catalog.status !== 'active' ? (
-                          <Button type="button" size="sm" onClick={() => void updateCatalogStatus(catalog, 'active')} disabled={Boolean(busyKey)} className="bg-emerald-600 text-white hover:bg-emerald-700">
+                          <Button type="button" size="sm" onClick={() => void updateCatalogStatus(catalog, 'active')} disabled={!canManage || Boolean(busyKey)} className="bg-emerald-600 text-white hover:bg-emerald-700">
                             {isBusy ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <CheckCircle2 className="mr-2 h-4 w-4" />}
                             Activar
                           </Button>
                         ) : (
-                          <Button type="button" variant="outline" size="sm" onClick={() => void updateCatalogStatus(catalog, 'inactive')} disabled={Boolean(busyKey)}>
+                          <Button type="button" variant="outline" size="sm" onClick={() => void updateCatalogStatus(catalog, 'inactive')} disabled={!canManage || Boolean(busyKey)}>
                             Desactivar
                           </Button>
                         )}
-                        <Button type="button" variant="outline" size="sm" onClick={() => void updateCatalogStatus(catalog, 'archived')} disabled={Boolean(busyKey)}>
+                        <Button type="button" variant="outline" size="sm" onClick={() => void updateCatalogStatus(catalog, 'archived')} disabled={!canManage || Boolean(busyKey)}>
                           <Archive className="mr-2 h-4 w-4" />
                           Arxivar
                         </Button>
-                        <Button type="button" variant="outline" size="sm" onClick={() => deleteCatalog(catalog)} disabled={Boolean(busyKey)} className="text-red-700 hover:bg-red-50 hover:text-red-800">
+                        <Button type="button" variant="outline" size="sm" onClick={() => deleteCatalog(catalog)} disabled={!canManage || Boolean(busyKey)} className="text-red-700 hover:bg-red-50 hover:text-red-800">
                           <Trash2 className="mr-2 h-4 w-4" />
                           Eliminar
                         </Button>
