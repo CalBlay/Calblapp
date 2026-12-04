@@ -11,18 +11,24 @@ export function eventSpaceNames(
   data: Record<string, unknown>,
   primaryOnly = false
 ): string[] {
-  const values: unknown[] = [
-    ...(Array.isArray(data.Ubicacions) ? data.Ubicacions : []),
-    ...(Array.isArray(data.Finca_2) ? data.Finca_2 : []),
-    ...(Array.isArray(data.Espai_2) ? data.Espai_2 : []),
-  ]
-
   if (primaryOnly) {
     const primary = normalizeSpaceName(data.Ubicacio)
     return primary ? [primary] : eventSpaceNames(data).slice(0, 1)
   }
 
-  if (values.length === 0) values.push(data.Ubicacio)
+  // `Ubicacions` is rebuilt from the current Zoho value on every sync. Older
+  // Firestore documents can still contain stale Finca_2/Espai_2 arrays because
+  // stage writes use merge mode. Once the canonical array exists (even empty),
+  // never merge those legacy values back in as secondary spaces.
+  const hasCanonicalLocations = Array.isArray(data.Ubicacions)
+  const values: unknown[] = hasCanonicalLocations
+    ? [...(data.Ubicacions as unknown[])]
+    : [
+        ...(Array.isArray(data.Finca_2) ? data.Finca_2 : []),
+        ...(Array.isArray(data.Espai_2) ? data.Espai_2 : []),
+      ]
+
+  if (!hasCanonicalLocations && values.length === 0) values.push(data.Ubicacio)
 
   const byKey = new Map<string, string>()
   for (const value of values) {

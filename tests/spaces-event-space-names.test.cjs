@@ -25,6 +25,27 @@ test('una oportunitat no confirmada conserva totes les ubicacions candidates', (
   assert.deepEqual(eventSpaceNames(data), ['Casa del Mar', 'Masia Torreblanca'])
 })
 
+test('la llista sincronitzada substitueix els espais antics en comptes de conservar-los', () => {
+  const data = {
+    Ubicacio: 'Masia Torreblanca',
+    Ubicacions: ['Masia Torreblanca'],
+    Finca_2: ['Casa del Mar (CEU0029)'],
+    Espai_2: ['Mirador de les Caves (CCE00007)'],
+  }
+
+  assert.deepEqual(eventSpaceNames(data), ['Masia Torreblanca'])
+})
+
+test('una llista sincronitzada buida elimina tambe els espais antics', () => {
+  const data = {
+    Ubicacio: '',
+    Ubicacions: [],
+    Finca_2: ['Casa del Mar (CEU0029)'],
+  }
+
+  assert.deepEqual(eventSpaceNames(data), [])
+})
+
 test('un document verd antic sense Ubicacio utilitza nomes la primera candidata', () => {
   const data = {
     Finca_2: ['Casa del Mar (CEU0029)', 'Masia Torreblanca (CEU001007)'],
