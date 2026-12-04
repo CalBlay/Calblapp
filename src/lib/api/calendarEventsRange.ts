@@ -10,6 +10,7 @@ import {
   MENU_TASTING_CONFIGS,
 } from '@/lib/calendar/menuTastingOccurrences'
 import { filterAdaLinkedMainEventDuplicates } from '@/lib/calendar/calendarAdaLinkedDuplicates'
+import { isHistoricalZohoMissingCancellation } from '@/lib/calendar/calendarCancellation'
 
 const padHhMm = (raw: unknown): string | null => {
   if (raw == null || typeof raw !== 'string') return null
@@ -123,6 +124,11 @@ export async function computeCalendarEventsInRange(
         .trim()
 
       const lnValue = typeof d.LN === 'string' ? d.LN : 'Altres'
+      const historicalZohoMissingCancellation = isHistoricalZohoMissingCancellation({
+        cancelled: d.cancelled,
+        cancellationSource: d.cancellationSource,
+        eventDate: dateStart,
+      })
 
       const fileFields: Record<string, string> = {}
       Object.entries(d).forEach(([k, v]) => {
@@ -193,12 +199,19 @@ export async function computeCalendarEventsInRange(
         stageGroup: d.StageGroup || d.stageGroup || '',
         HoraInici: hasExplicitStart ? tStart : '',
         HoraFi: d.HoraFi || d.horaFi || '',
-        cancelled: d.cancelled === true,
-        cancelledAt: typeof d.cancelledAt === 'string' ? d.cancelledAt : '',
+        cancelled: d.cancelled === true && !historicalZohoMissingCancellation,
+        cancelledAt:
+          !historicalZohoMissingCancellation && typeof d.cancelledAt === 'string'
+            ? d.cancelledAt
+            : '',
         cancelledByName:
-          typeof d.cancelledByName === 'string' ? d.cancelledByName : '',
+          !historicalZohoMissingCancellation && typeof d.cancelledByName === 'string'
+            ? d.cancelledByName
+            : '',
         cancellationReason:
-          typeof d.cancellationReason === 'string' ? d.cancellationReason : '',
+          !historicalZohoMissingCancellation && typeof d.cancellationReason === 'string'
+            ? d.cancellationReason
+            : '',
         cancellationNoticeSentAt:
           typeof d.cancellationNoticeSentAt === 'string'
             ? d.cancellationNoticeSentAt

@@ -5,7 +5,10 @@ const { test } = require('node:test')
 
 require('./register.cjs')
 
-const { isCalendarDealCancelled } = require('@/lib/calendar/calendarCancellation')
+const {
+  isCalendarDealCancelled,
+  isHistoricalZohoMissingCancellation,
+} = require('@/lib/calendar/calendarCancellation')
 
 const ROOT = path.join(__dirname, '..')
 
@@ -13,6 +16,49 @@ test('calendar cancellation is explicit and does not infer from other event fiel
   assert.equal(isCalendarDealCancelled({ cancelled: true }), true)
   assert.equal(isCalendarDealCancelled({ cancelled: false }), false)
   assert.equal(isCalendarDealCancelled({}), false)
+})
+
+test('calendar neutralises only the known old Zoho missing-record incident', () => {
+  assert.equal(
+    isHistoricalZohoMissingCancellation({
+      cancelled: true,
+      cancellationSource: 'zoho-record-missing',
+      eventDate: '2026-11-01',
+    }),
+    true
+  )
+  assert.equal(
+    isHistoricalZohoMissingCancellation({
+      cancelled: true,
+      cancellationSource: 'zoho-record-missing',
+      eventDate: '2026-10-15T12:00:00',
+    }),
+    true
+  )
+  assert.equal(
+    isHistoricalZohoMissingCancellation({
+      cancelled: true,
+      cancellationSource: 'zoho-record-missing',
+      eventDate: '2026-11-02',
+    }),
+    false
+  )
+  assert.equal(
+    isHistoricalZohoMissingCancellation({
+      cancelled: true,
+      cancellationSource: 'zoho-stage-lost',
+      eventDate: '2026-10-15',
+    }),
+    false
+  )
+  assert.equal(
+    isHistoricalZohoMissingCancellation({
+      cancelled: true,
+      cancellationSource: 'manual',
+      eventDate: '2026-10-15',
+    }),
+    false
+  )
 })
 
 test('calendar cancellation routes authenticate, authorize, and validate collections', () => {
