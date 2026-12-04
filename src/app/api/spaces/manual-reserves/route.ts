@@ -16,6 +16,11 @@ function normalizeText(value: unknown): string {
   return (value || '').toString().trim()
 }
 
+function normalizeTextList(value: unknown, fallback: unknown): string[] {
+  const source = Array.isArray(value) ? value : [fallback]
+  return source.map(normalizeText)
+}
+
 async function canCreateManualReserves(
   auth: AuthSuccess
 ): Promise<boolean> {
@@ -50,10 +55,17 @@ export async function POST(req: Request) {
     const comercial = normalizeText(body.Comercial)
     const nomClient = normalizeText(body.NomClient)
     const comentari = normalizeText(body.Comentari)
-    const ubicacio = normalizeText(body.Ubicacio)
-    const dataInici = normalizeText(body.DataInici)
+    const ubicacions = normalizeTextList(body.Ubicacions, body.Ubicacio)
+    const dates = normalizeTextList(body.Dates, body.DataInici)
 
-    if (!comercial || !nomClient || !ubicacio || !dataInici) {
+    if (
+      !comercial ||
+      !nomClient ||
+      !ubicacions.length ||
+      !dates.length ||
+      ubicacions.some((value) => !value) ||
+      dates.some((value) => !value)
+    ) {
       return NextResponse.json(
         {
           error:
@@ -63,26 +75,55 @@ export async function POST(req: Request) {
       )
     }
 
-    const dataFi = normalizeText(body.DataFi) || dataInici
-    const id = `spaces_manual_${Date.now()}`
+    if (ubicacions.length > 3 || dates.length > 3) {
+      return NextResponse.json(
+        { error: 'Es permeten com a màxim 3 dates i 3 espais.' },
+        { status: 400 }
+      )
+    }
+
+    if (
+      new Set(ubicacions).size !== ubicacions.length ||
+      new Set(dates).size !== dates.length
+    ) {
+      return NextResponse.json(
+        { error: 'Les dates i els espais seleccionats no es poden repetir.' },
+        { status: 400 }
+      )
+    }
+
     const now = new Date().toISOString()
     const userName = normalizeText(auth.user.name)
     const userEmail = normalizeText(auth.user.email)
+    const collection = db.collection(SPACES_MANUAL_RESERVES_COLLECTION)
+    const batch = db.batch()
+    const ids: string[] = []
+    const isCombinationRequest =
+      Array.isArray(body.Dates) || Array.isArray(body.Ubicacions)
+    const legacyDataFi = normalizeText(body.DataFi)
 
-    await db.collection(SPACES_MANUAL_RESERVES_COLLECTION).doc(id).set({
-      Comercial: comercial,
-      NomClient: nomClient,
-      Comentari: comentari,
-      Ubicacio: ubicacio,
-      DataInici: dataInici,
-      DataFi: dataFi,
-      origen: 'spaces_manual',
-      createdBy: auth.user.id,
-      createdByName: userName || null,
-      createdByEmail: userEmail || null,
-      createdAt: now,
-      updatedAt: now,
-    })
+    for (const dataInici of dates) {
+      for (const ubicacio of ubicacions) {
+        const ref = collection.doc()
+        ids.push(ref.id)
+        batch.set(ref, {
+          Comercial: comercial,
+          NomClient: nomClient,
+          Comentari: comentari,
+          Ubicacio: ubicacio,
+          DataInici: dataInici,
+          DataFi: isCombinationRequest ? dataInici : legacyDataFi || dataInici,
+          origen: 'spaces_manual',
+          createdBy: auth.user.id,
+          createdByName: userName || null,
+          createdByEmail: userEmail || null,
+          createdAt: now,
+          updatedAt: now,
+        })
+      }
+    }
+
+    await batch.commit()
 
     try {
       await upsertSpacesZohoClient(nomClient, 'manual')
@@ -90,7 +131,7 @@ export async function POST(req: Request) {
       console.warn('[API-SPACES-MANUAL-RESERVES] client upsert', clientErr)
     }
 
-    return NextResponse.json({ ok: true, id })
+    return NextResponse.json({ ok: true, id: ids[0], ids, count: ids.length })
   } catch (err: unknown) {
     console.error('[API-SPACES-MANUAL-RESERVES] POST', err)
     return NextResponse.json(

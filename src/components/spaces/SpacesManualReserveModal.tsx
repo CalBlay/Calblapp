@@ -12,6 +12,7 @@ import {
 } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { Button } from '@/components/ui/button'
+import { Plus, X } from 'lucide-react'
 import SearchFincaInput from '@/components/shared/SearchFincaInput'
 import SearchZohoClientInput from '@/components/shared/SearchZohoClientInput'
 import { useUiPermissions } from '@/hooks/useUiPermissions'
@@ -25,8 +26,8 @@ type FormState = {
   Comercial: string
   NomClient: string
   Comentari: string
-  Ubicacio: string
-  DataInici: string
+  Ubicacions: string[]
+  Dates: string[]
 }
 
 export type ManualReserveEditPayload = {
@@ -56,8 +57,8 @@ function emptyForm(defaultDate: string, comercialDefault = ''): FormState {
     Comercial: comercialDefault,
     NomClient: '',
     Comentari: '',
-    Ubicacio: '',
-    DataInici: defaultDate,
+    Ubicacions: [''],
+    Dates: [defaultDate],
   }
 }
 
@@ -66,8 +67,8 @@ function formFromEdit(edit: ManualReserveEditPayload): FormState {
     Comercial: edit.Comercial,
     NomClient: edit.NomClient,
     Comentari: edit.Comentari,
-    Ubicacio: edit.Ubicacio,
-    DataInici: edit.DataInici,
+    Ubicacions: [edit.Ubicacio],
+    Dates: [edit.DataInici],
   }
 }
 
@@ -138,24 +139,48 @@ export default function SpacesManualReserveModal({
     const comercial = form.Comercial.trim()
     const nomClient = form.NomClient.trim()
     const comentari = form.Comentari.trim()
-    const ubicacio = form.Ubicacio.trim()
-    const dataInici = form.DataInici.trim()
+    const ubicacions = form.Ubicacions.map((value) => value.trim())
+    const dates = form.Dates.map((value) => value.trim())
 
-    if (!comercial || !nomClient || !ubicacio || !dataInici) {
+    if (
+      !comercial ||
+      !nomClient ||
+      ubicacions.some((value) => !value) ||
+      dates.some((value) => !value)
+    ) {
       alert('Omple tots els camps obligatoris (inclòs el client de la llista).')
+      return
+    }
+
+    if (new Set(ubicacions).size !== ubicacions.length) {
+      alert('No pots seleccionar el mateix espai més d’una vegada.')
+      return
+    }
+
+    if (new Set(dates).size !== dates.length) {
+      alert('No pots seleccionar la mateixa data més d’una vegada.')
       return
     }
 
     setSaving(true)
     try {
-      const payload = {
+      const sharedPayload = {
         Comercial: comercial,
         NomClient: nomClient,
         Comentari: comentari,
-        Ubicacio: ubicacio,
-        DataInici: dataInici,
-        DataFi: dataInici,
       }
+      const payload = isEditMode
+        ? {
+            ...sharedPayload,
+            Ubicacio: ubicacions[0],
+            DataInici: dates[0],
+            DataFi: dates[0],
+          }
+        : {
+            ...sharedPayload,
+            Ubicacions: ubicacions,
+            Dates: dates,
+          }
 
       const res = await fetch('/api/spaces/manual-reserves', {
         method: isEditMode ? 'PATCH' : 'POST',
@@ -165,14 +190,14 @@ export default function SpacesManualReserveModal({
         ),
       })
       const data = await res.json()
-      if (!res.ok || (isEditMode ? !data?.ok : !data?.id)) {
+      if (!res.ok || !data?.ok) {
         throw new Error(data?.error || 'Error desant la reserva')
       }
 
       alert(
         isEditMode
           ? 'Reserva manual actualitzada correctament'
-          : 'Reserva manual creada correctament'
+          : `${data.count || dates.length * ubicacions.length} reserves manuals creades correctament`
       )
       setOpen(false)
       onSaved?.()
@@ -190,7 +215,7 @@ export default function SpacesManualReserveModal({
   const dialog = (
     <Dialog modal={false} open={open} onOpenChange={handleOpenChange}>
       {trigger ? <DialogTrigger asChild>{trigger}</DialogTrigger> : null}
-      <DialogContent className="sm:max-w-md w-[95vw] rounded-2xl">
+      <DialogContent className="max-h-[90vh] w-[95vw] overflow-y-auto rounded-2xl sm:max-w-md">
         <DialogHeader>
           <DialogTitle>
             {isEditMode ? 'Editar reserva manual' : 'Nova reserva manual'}
@@ -220,26 +245,130 @@ export default function SpacesManualReserveModal({
             />
           </div>
 
-          <div>
-            <label className="text-xs font-medium text-gray-600">Data</label>
-            <Input
-              type="date"
-              value={form.DataInici}
-              onChange={(e) =>
-                setForm((prev) => ({ ...prev, DataInici: e.target.value }))
-              }
-            />
+          <div className="space-y-2">
+            <div className="flex items-center justify-between gap-2">
+              <label className="text-xs font-medium text-gray-600">
+                {isEditMode ? 'Data' : `Dates (${form.Dates.length}/3)`}
+              </label>
+              {!isEditMode && form.Dates.length < 3 ? (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className="h-7 px-2 text-xs"
+                  disabled={saving}
+                  onClick={() =>
+                    setForm((prev) => ({ ...prev, Dates: [...prev.Dates, ''] }))
+                  }
+                >
+                  <Plus className="mr-1 h-3.5 w-3.5" /> Afegir data
+                </Button>
+              ) : null}
+            </div>
+            {form.Dates.map((date, index) => (
+              <div key={`date-${index}`} className="flex items-center gap-2">
+                <Input
+                  type="date"
+                  value={date}
+                  disabled={saving}
+                  onChange={(e) =>
+                    setForm((prev) => ({
+                      ...prev,
+                      Dates: prev.Dates.map((value, itemIndex) =>
+                        itemIndex === index ? e.target.value : value
+                      ),
+                    }))
+                  }
+                />
+                {!isEditMode && form.Dates.length > 1 ? (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    className="shrink-0"
+                    aria-label={`Eliminar data ${index + 1}`}
+                    disabled={saving}
+                    onClick={() =>
+                      setForm((prev) => ({
+                        ...prev,
+                        Dates: prev.Dates.filter((_, itemIndex) => itemIndex !== index),
+                      }))
+                    }
+                  >
+                    <X className="h-4 w-4" />
+                  </Button>
+                ) : null}
+              </div>
+            ))}
           </div>
 
-          <div>
-            <label className="text-xs font-medium text-gray-600">Ubicació</label>
-            <SearchFincaInput
-              value={form.Ubicacio}
-              onChange={(val) =>
-                setForm((prev) => ({ ...prev, Ubicacio: val }))
-              }
-              disabled={saving}
-            />
+          <div className="space-y-2">
+            <div className="flex items-center justify-between gap-2">
+              <label className="text-xs font-medium text-gray-600">
+                {isEditMode ? 'Ubicació' : `Espais (${form.Ubicacions.length}/3)`}
+              </label>
+              {!isEditMode && form.Ubicacions.length < 3 ? (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className="h-7 px-2 text-xs"
+                  disabled={saving}
+                  onClick={() =>
+                    setForm((prev) => ({
+                      ...prev,
+                      Ubicacions: [...prev.Ubicacions, ''],
+                    }))
+                  }
+                >
+                  <Plus className="mr-1 h-3.5 w-3.5" /> Afegir espai
+                </Button>
+              ) : null}
+            </div>
+            {form.Ubicacions.map((ubicacio, index) => (
+              <div key={`space-${index}`} className="flex items-center gap-2">
+                <div className="min-w-0 flex-1">
+                  <SearchFincaInput
+                    value={ubicacio}
+                    onChange={(value) =>
+                      setForm((prev) => ({
+                        ...prev,
+                        Ubicacions: prev.Ubicacions.map((current, itemIndex) =>
+                          itemIndex === index ? value : current
+                        ),
+                      }))
+                    }
+                    disabled={saving}
+                  />
+                </div>
+                {!isEditMode && form.Ubicacions.length > 1 ? (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    className="shrink-0"
+                    aria-label={`Eliminar espai ${index + 1}`}
+                    disabled={saving}
+                    onClick={() =>
+                      setForm((prev) => ({
+                        ...prev,
+                        Ubicacions: prev.Ubicacions.filter(
+                          (_, itemIndex) => itemIndex !== index
+                        ),
+                      }))
+                    }
+                  >
+                    <X className="h-4 w-4" />
+                  </Button>
+                ) : null}
+              </div>
+            ))}
+            {!isEditMode ? (
+              <p className="text-xs text-gray-500">
+                Es crearan {form.Dates.length * form.Ubicacions.length} reserves (
+                {form.Dates.length} dates × {form.Ubicacions.length} espais).
+              </p>
+            ) : null}
           </div>
 
           <div>
