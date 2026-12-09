@@ -3,6 +3,7 @@ const { test } = require('node:test')
 
 const {
   filterTicketsBeforeDateRange,
+  groupWorkItems,
 } = require('../src/app/menu/manteniment/preventius/fulls/lib/groupWorkItems')
 
 const filters = {
@@ -31,5 +32,28 @@ test('worker pending tickets keeps assigned work outside the selected date range
   assert.deepEqual(
     result.map((item) => item.id),
     ['older']
+  )
+})
+
+test('journey status filters allow several active statuses at once', () => {
+  const result = groupWorkItems({
+    filters,
+    plannedItems: [],
+    ticketItems: [
+      { ...ticket('assigned', '2026-11-12'), status: 'assignat' },
+      { ...ticket('doing', '2026-11-12'), status: 'en_curs' },
+      { ...ticket('done', '2026-11-12'), status: 'fet' },
+    ],
+    kindFilter: 'all',
+    workerFilter: 'all',
+    statusFilter: ['assignat', 'fet'],
+    searchQuery: '',
+    canFilterByWorker: false,
+    role: 'cap',
+  })
+
+  assert.deepEqual(
+    result.flatMap(([, items]) => items.map((item) => item.id)),
+    ['assigned', 'done']
   )
 })

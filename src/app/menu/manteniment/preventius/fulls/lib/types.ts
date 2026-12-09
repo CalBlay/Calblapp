@@ -3,6 +3,7 @@ import type { StatusHistoryEntry } from '@/lib/maintenanceJourneyStatus'
 export type MaintenanceStatus =
   | 'nou'
   | 'assignat'
+  | 'reassignat'
   | 'en_curs'
   | 'espera'
   | 'fet'

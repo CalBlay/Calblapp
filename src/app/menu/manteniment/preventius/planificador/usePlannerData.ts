@@ -29,8 +29,8 @@ type UsePlannerDataArgs = {
   weekStart: Date
   dayCount: number
   tab: 'preventius' | 'tickets' | 'externalized'
-  preventiusFilter: 'due' | 'overdue' | null
-  ticketsAgeFilter: 'today' | 'days_1_2' | 'days_3_7' | 'days_8_plus' | null
+  preventiusFilter: Array<'due' | 'overdue'>
+  ticketsAgeFilter: Array<'today' | 'days_1_2' | 'days_3_7' | 'days_8_plus'>
   scope?: 'cuina_central'
 }
 
@@ -390,6 +390,7 @@ export default function usePlannerData({
   const [scheduledItems, setScheduledItems] = useState<ScheduledItem[]>([])
   const [plannedPreventiuTemplateIds, setPlannedPreventiuTemplateIds] = useState<string[]>([])
   const [externalizedTickets, setExternalizedTickets] = useState<TicketCard[]>([])
+  const [masterDataReady, setMasterDataReady] = useState(false)
 
   const loadTicketsData = useCallback(async (weekRange?: { start: string; end: string }) => {
     if (!canViewTickets) {
@@ -472,8 +473,8 @@ export default function usePlannerData({
           normalizeName(String(template.location || '')).includes('cuina central')
         )
       : dueTemplates
-    if (preventiusFilter == null) return scoped
-    return scoped.filter((t) => t.dueState === preventiusFilter)
+    if (preventiusFilter.length === 0) return scoped
+    return scoped.filter((t) => preventiusFilter.includes(t.dueState))
   }, [dueTemplates, preventiusFilter, scope])
 
   const filteredRealTickets = useMemo(() => {
@@ -483,9 +484,9 @@ export default function usePlannerData({
       if (b.ageDays !== a.ageDays) return b.ageDays - a.ageDays
       return a.code.localeCompare(b.code)
     })
-    return ticketsAgeFilter == null
+    return ticketsAgeFilter.length === 0
       ? base
-      : base.filter((ticket) => ticket.ageBucket === ticketsAgeFilter)
+      : base.filter((ticket) => ticketsAgeFilter.includes(ticket.ageBucket))
   }, [realTickets, ticketsAgeFilter])
 
   const filteredExternalizedTickets = useMemo(() => {
@@ -496,9 +497,9 @@ export default function usePlannerData({
       return a.code.localeCompare(b.code)
     })
     const ageFiltered =
-      ticketsAgeFilter == null
+      ticketsAgeFilter.length === 0
         ? base
-        : base.filter((ticket) => ticket.ageBucket === ticketsAgeFilter)
+        : base.filter((ticket) => ticketsAgeFilter.includes(ticket.ageBucket))
     return ageFiltered.sort((a, b) => {
       const statusWeight = (value?: string) => {
         const status = normalizePlannerTicketStatus(value)
@@ -551,24 +552,23 @@ export default function usePlannerData({
   }, [])
 
   useEffect(() => {
-    const startStr = format(weekStart, 'yyyy-MM-dd')
-    const endStr = format(addDays(weekStart, dayCount - 1), 'yyyy-MM-dd')
+    let cancelled = false
+    setMasterDataReady(false)
     const loadMasterData = async () => {
       try {
-        const [templatesRes, centersRes, machinesRes, usersRes, ticketsData] = await Promise.all([
+        const [templatesRes, usersRes] = await Promise.all([
           ticketType === 'maquinaria'
-            ? fetch('/api/maintenance/templates', { cache: 'no-store' })
+            ? fetch('/api/maintenance/templates?view=planner', { cache: 'no-store' })
             : Promise.resolve(null),
-          fetch('/api/maintenance/data/centers', { cache: 'no-store' }),
-          fetch('/api/maintenance/machines', { cache: 'no-store' }),
           fetch(
             ticketType === 'deco'
               ? '/api/personnel?includeDepartmentHeads=true'
               : '/api/personnel?department=manteniment',
             { cache: 'no-store' }
           ),
-          loadTicketsData({ start: startStr, end: endStr }),
         ])
+
+        if (cancelled) return
 
         const templatesJson = templatesRes?.ok ? await templatesRes.json() : { templates: [] }
         const templateList = Array.isArray(templatesJson?.templates) ? templatesJson.templates : []
@@ -589,14 +589,6 @@ export default function usePlannerData({
             }))
         )
 
-        const centersJson = centersRes.ok ? await centersRes.json() : { centers: [] }
-        const nextCenters = Array.isArray(centersJson?.centers) ? centersJson.centers : []
-        setCenters(nextCenters)
-        setLocations(buildControlledMaintenanceLocations(nextCenters))
-
-        const machinesJson = machinesRes.ok ? await machinesRes.json() : { machines: [] }
-        setMachines(Array.isArray(machinesJson?.machines) ? machinesJson.machines : [])
-
         const usersJson = usersRes.ok ? await usersRes.json() : { data: [] }
         const usersList = Array.isArray(usersJson?.data) ? usersJson.data : []
         setUsers(
@@ -614,22 +606,40 @@ export default function usePlannerData({
             }))
         )
 
-        setTicketById(ticketsData.lookup)
-        setRealTickets(ticketsData.pending)
-        setExternalizedTickets(ticketsData.externalized)
+        setMasterDataReady(true)
       } catch {
+        if (cancelled) return
         setTemplates([])
+        setUsers([])
+        setMasterDataReady(true)
+      }
+
+      try {
+        const [centersRes, machinesRes] = await Promise.all([
+          fetch('/api/maintenance/data/centers', { cache: 'no-store' }),
+          fetch('/api/maintenance/machines', { cache: 'no-store' }),
+        ])
+        if (cancelled) return
+
+        const centersJson = centersRes.ok ? await centersRes.json() : { centers: [] }
+        const nextCenters = Array.isArray(centersJson?.centers) ? centersJson.centers : []
+        setCenters(nextCenters)
+        setLocations(buildControlledMaintenanceLocations(nextCenters))
+
+        const machinesJson = machinesRes.ok ? await machinesRes.json() : { machines: [] }
+        setMachines(Array.isArray(machinesJson?.machines) ? machinesJson.machines : [])
+      } catch {
+        if (cancelled) return
         setCenters([])
         setLocations([])
         setMachines([])
-        setUsers([])
-        setTicketById({})
-        setRealTickets([])
-        setExternalizedTickets([])
       }
     }
     void loadMasterData()
-  }, [dayCount, loadTicketsData, ticketType, weekStart])
+    return () => {
+      cancelled = true
+    }
+  }, [ticketType])
 
   const resolveWorkerIds = useCallback(
     (names: string[]) => {
@@ -643,6 +653,7 @@ export default function usePlannerData({
   )
 
   const loadWeekSchedule = useCallback(async () => {
+    if (!masterDataReady) return
     requestedScheduleSeqRef.current += 1
     const requestId = requestedScheduleSeqRef.current
     if (isLoadingWeekRef.current) {
@@ -660,16 +671,16 @@ export default function usePlannerData({
         .sort()
       const plannedStartStr = dueDates[0] && dueDates[0] < startStr ? dueDates[0] : startStr
 
-      const [plannedRes, ticketsData] = await Promise.all([
+      const plannedRequest =
         ticketType === 'maquinaria'
           ? fetch(
               `/api/maintenance/preventius/planned?start=${encodeURIComponent(plannedStartStr)}&end=${encodeURIComponent(endStr)}`,
               { cache: 'no-store' }
             )
-          : Promise.resolve(null),
-        loadTicketsData({ start: startStr, end: endStr }),
-      ])
+          : Promise.resolve(null)
+      const ticketsDataRequest = loadTicketsData({ start: startStr, end: endStr })
 
+      const plannedRes = await plannedRequest
       const plannedJson = plannedRes?.ok ? await plannedRes.json() : { items: [] }
       const plannedList = Array.isArray(plannedJson?.items) ? plannedJson.items : []
       if (requestedScheduleSeqRef.current !== requestId) return
@@ -708,6 +719,10 @@ export default function usePlannerData({
         })
         .filter(Boolean) as ScheduledItem[]
 
+      if (requestedScheduleSeqRef.current !== requestId) return
+      if (ticketType === 'maquinaria') setScheduledItems(plannedMapped)
+
+      const ticketsData = await ticketsDataRequest
       const ticketList = ticketsData.list
       if (requestedScheduleSeqRef.current !== requestId) return
       setTicketById(ticketsData.lookup)
@@ -731,6 +746,7 @@ export default function usePlannerData({
       const alreadyPlannedTemplateIds = getPlannedTemplateIdsForCurrentCycle(dueTemplates, plannedList)
       if (requestedScheduleSeqRef.current !== requestId) return
       setPlannedPreventiuTemplateIds(Array.from(alreadyPlannedTemplateIds) as string[])
+      setScheduledItems([...workingPreventius, ...ticketsMapped, ...externalizedMapped])
 
       for (let index = 0; index < workingPreventius.length; index += 1) {
         if (scope === 'cuina_central') break
@@ -870,20 +886,32 @@ export default function usePlannerData({
         void latestLoadWeekScheduleRef.current?.()
       }
     }
-  }, [dayCount, dueTemplates, loadTicketsData, resolveWorkerIds, scope, templates, ticketType, users, weekStart])
+  }, [
+    dayCount,
+    dueTemplates,
+    loadTicketsData,
+    masterDataReady,
+    resolveWorkerIds,
+    scope,
+    templates,
+    ticketType,
+    users,
+    weekStart,
+  ])
 
   useEffect(() => {
     latestLoadWeekScheduleRef.current = loadWeekSchedule
   }, [loadWeekSchedule])
 
   useEffect(() => {
+    if (!masterDataReady) return
     void loadWeekSchedule()
     const onFocus = () => {
       void loadWeekSchedule()
     }
     window.addEventListener('focus', onFocus)
     return () => window.removeEventListener('focus', onFocus)
-  }, [loadWeekSchedule])
+  }, [loadWeekSchedule, masterDataReady])
 
   const getWorkerConflicts = useCallback(
     (dayIndex: number, start: string, end: string, workers: string[], ignoreId?: string) => {

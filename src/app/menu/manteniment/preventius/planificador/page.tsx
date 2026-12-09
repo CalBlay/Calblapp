@@ -61,6 +61,26 @@ const TIME_COL_WIDTH = 80
 const DAY_COUNT = 6
 const MONTH_DAY_COUNT = 7
 type PlannerTypeFilter = 'preventius' | 'tickets' | 'externalized'
+type PlannerStatusFilter =
+  | 'nou'
+  | 'assignat'
+  | 'reassignat'
+  | 'en_curs'
+  | 'espera'
+  | 'fet'
+  | 'no_fet'
+  | 'validat'
+
+const PLANNER_STATUSES = [
+  'nou',
+  'assignat',
+  'reassignat',
+  'en_curs',
+  'espera',
+  'fet',
+  'no_fet',
+  'validat',
+] as const
 
 function toMillis(value: unknown): number | null {
   if (typeof value === 'number' && Number.isFinite(value)) {
@@ -125,14 +145,9 @@ function isExternalizedLike(ticket?: {
 }
 
 const TICKET_STATUS_FILTER_STYLES: Record<
-  'all' | 'nou' | 'assignat' | 'reassignat' | 'en_curs' | 'espera' | 'fet' | 'no_fet' | 'validat',
+  PlannerStatusFilter,
   { active: string; dot: string; label: string }
 > = {
-  all: {
-    active: 'bg-slate-900 text-white border-slate-900',
-    dot: 'bg-slate-400',
-    label: 'Tots els estats',
-  },
   nou: {
     active: 'bg-emerald-100 text-emerald-800 border-emerald-200',
     dot: 'bg-emerald-500',
@@ -179,7 +194,7 @@ function normalizePlannerTicketStatus(value?: string | null) {
   const v = String(value || '')
     .trim()
     .toLowerCase()
-  if (v === 'assignat') return 'assignat'
+  if (v === 'assignat' || v === 'pendent') return 'assignat'
   if (v === 'reassignat') return 'reassignat'
   if (v === 'en_curs' || v === 'en curs') return 'en_curs'
   if (v === 'espera') return 'espera'
@@ -235,13 +250,13 @@ export default function PreventiusPlanificadorPage() {
   const [plannerViewFilters, setPlannerViewFilters] = useState<PlannerTypeFilter[]>(() =>
     isDecoPlanner ? ['tickets'] : []
   )
-  const [preventiusFilter, setPreventiusFilter] = useState<'due' | 'overdue' | null>(null)
+  const [preventiusFilter, setPreventiusFilter] = useState<Array<'due' | 'overdue'>>([])
   const [ticketsAgeFilter, setTicketsAgeFilter] = useState<
-    'today' | 'days_1_2' | 'days_3_7' | 'days_8_plus' | null
-  >(null)
-  const [ticketsStatusFilter, setTicketsStatusFilter] = useState<
-    'all' | 'nou' | 'assignat' | 'reassignat' | 'en_curs' | 'espera' | 'fet' | 'no_fet' | 'validat'
-  >('all')
+    Array<'today' | 'days_1_2' | 'days_3_7' | 'days_8_plus'>
+  >([])
+  const [preventiusStatusFilter, setPreventiusStatusFilter] =
+    useState<PlannerStatusFilter[]>([])
+  const [ticketsStatusFilter, setTicketsStatusFilter] = useState<PlannerStatusFilter[]>([])
   const [showLegend, setShowLegend] = useState(false)
   const [showScheduledInSidebar, setShowScheduledInSidebar] = useState(false)
   const [isModalOpen, setIsModalOpen] = useState(false)
@@ -253,6 +268,35 @@ export default function PreventiusPlanificadorPage() {
   const togglePlannerViewFilter = (filter: PlannerTypeFilter) => {
     setPlannerViewFilters((current) =>
       current.includes(filter) ? current.filter((item) => item !== filter) : [...current, filter]
+    )
+  }
+
+  const togglePreventiusFilter = (filter: 'due' | 'overdue') => {
+    setPreventiusFilter((current) =>
+      current.includes(filter)
+        ? current.filter((item) => item !== filter)
+        : [...current, filter]
+    )
+  }
+
+  const toggleTicketsAgeFilter = (
+    filter: 'today' | 'days_1_2' | 'days_3_7' | 'days_8_plus'
+  ) => {
+    setTicketsAgeFilter((current) =>
+      current.includes(filter)
+        ? current.filter((item) => item !== filter)
+        : [...current, filter]
+    )
+  }
+
+  const toggleStatusFilter = (
+    status: PlannerStatusFilter,
+    setter: React.Dispatch<React.SetStateAction<PlannerStatusFilter[]>>
+  ) => {
+    setter((current) =>
+      current.includes(status)
+        ? current.filter((item) => item !== status)
+        : [...current, status]
     )
   }
 
@@ -524,6 +568,8 @@ export default function PreventiusPlanificadorPage() {
     tab === 'externalized' ||
     effectivePlannerViewFilters.includes('tickets') ||
     effectivePlannerViewFilters.includes('externalized')
+  const showsPreventiuContent =
+    tab === 'preventius' || effectivePlannerViewFilters.includes('preventius')
 
   const kindFilteredScheduledItems = useMemo(() => {
     if (!hasPlannerTypeFilter) return scopeSafeScheduledItems
@@ -542,15 +588,25 @@ export default function PreventiusPlanificadorPage() {
   }, [effectivePlannerViewFilters, hasPlannerTypeFilter, scopeSafeScheduledItems])
 
   const ticketStatusFilteredScheduledItems = useMemo(() => {
-    if (!showsTicketContent || ticketsStatusFilter === 'all') return kindFilteredScheduledItems
+    if (!showsTicketContent || ticketsStatusFilter.length === 0) return kindFilteredScheduledItems
     return kindFilteredScheduledItems.filter((item) => {
       if (item.kind !== 'ticket') return true
-      return normalizePlannerTicketStatus(item.status) === ticketsStatusFilter
+      return ticketsStatusFilter.includes(normalizePlannerTicketStatus(item.status))
     })
   }, [kindFilteredScheduledItems, showsTicketContent, ticketsStatusFilter])
 
+  const statusFilteredScheduledItems = useMemo(() => {
+    if (!showsPreventiuContent || preventiusStatusFilter.length === 0) {
+      return ticketStatusFilteredScheduledItems
+    }
+    return ticketStatusFilteredScheduledItems.filter((item) => {
+      if (item.kind !== 'preventiu') return true
+      return preventiusStatusFilter.includes(normalizePlannerTicketStatus(item.status))
+    })
+  }, [preventiusStatusFilter, showsPreventiuContent, ticketStatusFilteredScheduledItems])
+
   const filteredScheduledItems = useMemo(() => {
-    const siteFiltered = ticketStatusFilteredScheduledItems.filter((item) =>
+    const siteFiltered = statusFilteredScheduledItems.filter((item) =>
       matchesMaintenanceSiteFilters(
         centers,
         {
@@ -572,7 +628,7 @@ export default function PreventiusPlanificadorPage() {
     filters.location,
     filters.zone,
     selectedWorker,
-    ticketStatusFilteredScheduledItems,
+    statusFilteredScheduledItems,
   ])
 
   const normalizedPlannerSearch = useMemo(() => normalizeName(plannerSearch), [plannerSearch])
@@ -1699,10 +1755,11 @@ export default function PreventiusPlanificadorPage() {
               <>
                 <button
                   type="button"
-                  onClick={() => setPreventiusFilter((current) => (current === 'due' ? null : 'due'))}
+                  aria-pressed={preventiusFilter.includes('due')}
+                  onClick={() => togglePreventiusFilter('due')}
                   className={[
                     'rounded-full px-3 py-2 text-xs font-semibold border',
-                    preventiusFilter === 'due'
+                    preventiusFilter.includes('due')
                       ? 'bg-amber-100 text-amber-800 border-amber-200'
                       : 'bg-white text-gray-700 border-gray-200',
                   ].join(' ')}
@@ -1711,10 +1768,11 @@ export default function PreventiusPlanificadorPage() {
                 </button>
                 <button
                   type="button"
-                  onClick={() => setPreventiusFilter((current) => (current === 'overdue' ? null : 'overdue'))}
+                  aria-pressed={preventiusFilter.includes('overdue')}
+                  onClick={() => togglePreventiusFilter('overdue')}
                   className={[
                     'rounded-full px-3 py-2 text-xs font-semibold border',
-                    preventiusFilter === 'overdue'
+                    preventiusFilter.includes('overdue')
                       ? 'bg-red-100 text-red-800 border-red-200'
                       : 'bg-white text-gray-700 border-gray-200',
                   ].join(' ')}
@@ -1727,10 +1785,11 @@ export default function PreventiusPlanificadorPage() {
               <>
                 <button
                   type="button"
-                  onClick={() => setTicketsAgeFilter((current) => (current === 'today' ? null : 'today'))}
+                  aria-pressed={ticketsAgeFilter.includes('today')}
+                  onClick={() => toggleTicketsAgeFilter('today')}
                   className={[
                     'rounded-full px-3 py-2 text-xs font-semibold border',
-                    ticketsAgeFilter === 'today'
+                    ticketsAgeFilter.includes('today')
                       ? 'bg-emerald-100 text-emerald-800 border-emerald-200'
                       : 'bg-white text-gray-700 border-gray-200',
                   ].join(' ')}
@@ -1739,10 +1798,11 @@ export default function PreventiusPlanificadorPage() {
                 </button>
                 <button
                   type="button"
-                  onClick={() => setTicketsAgeFilter((current) => (current === 'days_1_2' ? null : 'days_1_2'))}
+                  aria-pressed={ticketsAgeFilter.includes('days_1_2')}
+                  onClick={() => toggleTicketsAgeFilter('days_1_2')}
                   className={[
                     'rounded-full px-3 py-2 text-xs font-semibold border',
-                    ticketsAgeFilter === 'days_1_2'
+                    ticketsAgeFilter.includes('days_1_2')
                       ? 'bg-sky-100 text-sky-800 border-sky-200'
                       : 'bg-white text-gray-700 border-gray-200',
                   ].join(' ')}
@@ -1751,10 +1811,11 @@ export default function PreventiusPlanificadorPage() {
                 </button>
                 <button
                   type="button"
-                  onClick={() => setTicketsAgeFilter((current) => (current === 'days_3_7' ? null : 'days_3_7'))}
+                  aria-pressed={ticketsAgeFilter.includes('days_3_7')}
+                  onClick={() => toggleTicketsAgeFilter('days_3_7')}
                   className={[
                     'rounded-full px-3 py-2 text-xs font-semibold border',
-                    ticketsAgeFilter === 'days_3_7'
+                    ticketsAgeFilter.includes('days_3_7')
                       ? 'bg-amber-100 text-amber-800 border-amber-200'
                       : 'bg-white text-gray-700 border-gray-200',
                   ].join(' ')}
@@ -1763,10 +1824,11 @@ export default function PreventiusPlanificadorPage() {
                 </button>
                 <button
                   type="button"
-                  onClick={() => setTicketsAgeFilter((current) => (current === 'days_8_plus' ? null : 'days_8_plus'))}
+                  aria-pressed={ticketsAgeFilter.includes('days_8_plus')}
+                  onClick={() => toggleTicketsAgeFilter('days_8_plus')}
                   className={[
                     'rounded-full px-3 py-2 text-xs font-semibold border',
-                    ticketsAgeFilter === 'days_8_plus'
+                    ticketsAgeFilter.includes('days_8_plus')
                       ? 'bg-red-100 text-red-800 border-red-200'
                       : 'bg-white text-gray-700 border-gray-200',
                   ].join(' ')}
@@ -1775,20 +1837,46 @@ export default function PreventiusPlanificadorPage() {
                 </button>
               </>
             )}
-            <div className="ml-auto flex items-center gap-2">
+            <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
+              {plannerViewFilters.includes('preventius') && (
+                <>
+                  <div className="mr-1 h-6 w-px bg-slate-200" />
+                  <span className="text-xs font-semibold text-emerald-700">Estat preventius</span>
+                  {PLANNER_STATUSES.map((status) => (
+                    <button
+                      key={`preventiu-${status}`}
+                      type="button"
+                      aria-pressed={preventiusStatusFilter.includes(status)}
+                      onClick={() => toggleStatusFilter(status, setPreventiusStatusFilter)}
+                      className={[
+                        'rounded-full px-3 py-2 text-xs font-semibold border inline-flex items-center gap-2',
+                        preventiusStatusFilter.includes(status)
+                          ? TICKET_STATUS_FILTER_STYLES[status].active
+                          : 'bg-white text-gray-700 border-gray-200',
+                      ].join(' ')}
+                      title={`Mostrar preventius en estat ${TICKET_STATUS_FILTER_STYLES[status].label}`}
+                    >
+                      <span
+                        className={`h-2 w-2 rounded-full ${TICKET_STATUS_FILTER_STYLES[status].dot}`}
+                      />
+                      {TICKET_STATUS_FILTER_STYLES[status].label}
+                    </button>
+                  ))}
+                </>
+              )}
               {plannerViewFilters.includes('tickets') && (
                 <>
                   <div className="mr-1 h-6 w-px bg-slate-200" />
-                  {(['nou', 'assignat', 'reassignat', 'en_curs', 'espera', 'fet', 'no_fet', 'validat'] as const).map((status) => (
+                  <span className="text-xs font-semibold text-sky-700">Estat tickets</span>
+                  {PLANNER_STATUSES.map((status) => (
                     <button
                       key={status}
                       type="button"
-                      onClick={() =>
-                        setTicketsStatusFilter((current) => (current === status ? 'all' : status))
-                      }
+                      aria-pressed={ticketsStatusFilter.includes(status)}
+                      onClick={() => toggleStatusFilter(status, setTicketsStatusFilter)}
                       className={[
                         'rounded-full px-3 py-2 text-xs font-semibold border inline-flex items-center gap-2',
-                        ticketsStatusFilter === status
+                        ticketsStatusFilter.includes(status)
                           ? TICKET_STATUS_FILTER_STYLES[status].active
                           : 'bg-white text-gray-700 border-gray-200',
                       ].join(' ')}

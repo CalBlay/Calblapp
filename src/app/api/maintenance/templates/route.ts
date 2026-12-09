@@ -40,6 +40,29 @@ function normalizeTemplateDocument(docId: string, data: TemplateDocument) {
   }
 }
 
+function normalizePlannerTemplateDocument(docId: string, data: TemplateDocument) {
+  const site = normalizeMaintenanceTemplateSite(data)
+  const hasDirectName = ['name', 'Name', 'nom', 'Nom', 'title', 'Title', 'label', 'Label'].some(
+    (key) => String((data as Record<string, unknown>)[key] || '').trim()
+  )
+  const sections = hasDirectName ? [] : normalizeSections(data.sections)
+
+  return {
+    id: docId,
+    name: resolveMaintenanceTemplateName(data as Record<string, unknown>, docId, sections),
+    periodicity: data.periodicity || null,
+    lastDone: data.lastDone || null,
+    center: site.center,
+    location: site.location,
+    zone: site.zone,
+    primaryOperator: data.primaryOperator || '',
+    backupOperator: data.backupOperator || '',
+    autoPlanExcludedWeeks: Array.isArray(data.autoPlanExcludedWeeks)
+      ? data.autoPlanExcludedWeeks.map(String)
+      : [],
+  }
+}
+
 const normalizeSections = (sections: unknown): TemplateSection[] =>
   Array.isArray(sections)
     ? sections
@@ -60,16 +83,21 @@ const normalizeSections = (sections: unknown): TemplateSection[] =>
         .filter((section) => section.location || section.items.length > 0)
     : []
 
-export async function GET() {
+export async function GET(req: Request) {
   const auth = await requireAuth()
   if (!auth.ok) return auth.res
   const denied = requireRoles(auth, ROLES_MAINTENANCE_TEMPLATES_READ)
   if (denied && !(await canViewCuinaCentralMaintenanceTickets(auth.user))) return denied.res
 
   try {
+    const plannerView = new URL(req.url).searchParams.get('view') === 'planner'
     const snap = await db.collection('maintenancePreventiusTemplates').get()
     const templates = snap.docs
-      .map((doc) => normalizeTemplateDocument(doc.id, doc.data() as TemplateDocument))
+      .map((doc) =>
+        plannerView
+          ? normalizePlannerTemplateDocument(doc.id, doc.data() as TemplateDocument)
+          : normalizeTemplateDocument(doc.id, doc.data() as TemplateDocument)
+      )
       .sort((a, b) => String(a.name || '').localeCompare(String(b.name || '')))
     return NextResponse.json({ templates })
   } catch (err: unknown) {

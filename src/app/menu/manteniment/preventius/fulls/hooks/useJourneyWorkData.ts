@@ -3,7 +3,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { fetchJourneyTickets, fetchPendingJourneyTickets, fetchPlannedItems } from '../lib/api'
 import {
-  collectStatusOptions,
   collectWorkerOptions,
   filterItemsByDateRange,
   filterTicketsBeforeDateRange,
@@ -11,7 +10,13 @@ import {
   groupWorkItems,
 } from '../lib/groupWorkItems'
 import { normalizeMaintenanceStatus } from '../lib/status'
-import type { JourneyDateFilters, PreventiuPlannedItem, TicketJourneyItem, WorkItem } from '../lib/types'
+import type {
+  JourneyDateFilters,
+  MaintenanceStatus,
+  PreventiuPlannedItem,
+  TicketJourneyItem,
+  WorkItem,
+} from '../lib/types'
 
 type Params = {
   filters: JourneyDateFilters
@@ -27,7 +32,7 @@ export function useJourneyWorkData({ filters, role, userId, canFilterByWorker, r
   const [pendingTicketItems, setPendingTicketItems] = useState<TicketJourneyItem[]>([])
   const [kindFilter, setKindFilter] = useState<'all' | 'preventiu' | 'ticket'>('all')
   const [workerFilter, setWorkerFilter] = useState('all')
-  const [statusFilter, setStatusFilter] = useState('all')
+  const [statusFilter, setStatusFilter] = useState<MaintenanceStatus[]>([])
   const [searchQuery, setSearchQuery] = useState('')
 
   useEffect(() => {
@@ -107,7 +112,7 @@ export function useJourneyWorkData({ filters, role, userId, canFilterByWorker, r
               .filter(Boolean)
               .includes(workerNeedle)
 
-      const matchesStatus = statusFilter === 'all' ? true : itemStatus === statusFilter
+      const matchesStatus = statusFilter.length === 0 || statusFilter.includes(itemStatus)
       const haystack = [
         item.title,
         item.location,
@@ -174,8 +179,6 @@ export function useJourneyWorkData({ filters, role, userId, canFilterByWorker, r
   }, [filteredByDate, pendingFiltered])
 
   const workerOptions = useMemo(() => collectWorkerOptions(itemsForFilters), [itemsForFilters])
-  const statusOptions = useMemo(() => collectStatusOptions(itemsForFilters, role), [itemsForFilters, role])
-
   const grouped = useMemo(
     () =>
       groupWorkItems({
@@ -215,7 +218,6 @@ export function useJourneyWorkData({ filters, role, userId, canFilterByWorker, r
     searchQuery,
     setSearchQuery,
     workerOptions,
-    statusOptions,
     grouped,
     pendingGrouped,
   }

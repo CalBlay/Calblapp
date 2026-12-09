@@ -111,11 +111,18 @@ export default function PreventiusFullsPage() {
     getAllowedNextStatuses(status, role) as JourneyStatus[]
 
   const visibleStatusOptions =
-    workData.statusOptions.length > 0
-      ? workData.statusOptions
-      : role === 'treballador'
-        ? WORKER_JOURNEY_FILTER_STATUSES
-        : MANAGER_JOURNEY_FILTER_STATUSES
+    role === 'treballador'
+      ? WORKER_JOURNEY_FILTER_STATUSES
+      : MANAGER_JOURNEY_FILTER_STATUSES
+
+  const toggleStatusFilter = (status: string) => {
+    const normalized = status as MaintenanceStatus
+    workData.setStatusFilter((current) =>
+      current.includes(normalized)
+        ? current.filter((item) => item !== normalized)
+        : [...current, normalized]
+    )
+  }
 
   const workerChip =
     canFilterByWorker && workData.workerFilter !== 'all'
@@ -183,7 +190,7 @@ export default function PreventiusFullsPage() {
           onChange={workData.setKindFilter}
           workerChip={workerChip}
           statusValue={workData.statusFilter}
-          onStatusChange={workData.setStatusFilter}
+          onStatusChange={toggleStatusFilter}
           statusOptions={visibleStatusOptions}
           searchChip={searchChip}
         />

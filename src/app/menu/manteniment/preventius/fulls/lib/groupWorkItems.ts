@@ -13,7 +13,7 @@ type GroupParams = {
   ticketItems: TicketJourneyItem[]
   kindFilter: 'all' | 'preventiu' | 'ticket'
   workerFilter: string
-  statusFilter: string
+  statusFilter: string[]
   searchQuery: string
   canFilterByWorker: boolean
   role: string
@@ -93,7 +93,7 @@ export function groupWorkItems({
         : normalizeMaintenanceStatus((item as PreventiuPlannedItem).lastStatus)
     const matchesWorkerStatus =
       role === 'treballador' ? WORKER_VISIBLE_JOURNEY_STATUSES.has(itemStatus) : true
-    const matchesStatus = statusFilter === 'all' ? true : itemStatus === statusFilter
+    const matchesStatus = statusFilter.length === 0 || statusFilter.includes(itemStatus)
     const matchesSearch =
       !searchNeedle ||
       normalizeText(

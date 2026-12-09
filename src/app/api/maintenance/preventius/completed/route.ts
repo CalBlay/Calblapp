@@ -35,6 +35,8 @@ type CompletedRecord = {
   status?: string
   templateId?: string | null
   plannedId?: string | null
+  completedAt?: string | number
+  nextDue?: string | null
   createdAt?: number
 }
 
@@ -160,6 +162,8 @@ export async function POST(req: Request) {
         : now
 
     const normalizedStatus = normalizeCompletedStatus(body.status) as MaintenanceStatus
+    const startsNewCycle =
+      normalizedStatus === 'fet' && currentStatus !== 'fet' && currentStatus !== 'validat'
     const canValidate =
       role === 'admin' ||
       role === 'direccio' ||
@@ -225,8 +229,10 @@ export async function POST(req: Request) {
       endTime: body.endTime || '',
       status: normalizedStatus,
       notes: body.notes || '',
-      completedAt,
-      nextDue: body.nextDue || null,
+      completedAt: startsNewCycle ? completedAt : currentRecord?.completedAt || completedAt,
+      nextDue: startsNewCycle
+        ? body.nextDue || null
+        : currentRecord?.nextDue ?? body.nextDue ?? null,
       checklist: body.checklist || {},
       createdById: user.id,
       createdByName: user.name || '',
@@ -269,7 +275,7 @@ export async function POST(req: Request) {
       )
     }
 
-    if (resolvedTemplateId && normalizedStatus === 'validat') {
+    if (resolvedTemplateId && startsNewCycle) {
       const resolvedOn = toIsoDate(completedAt) || toIsoDate(Date.now())
       if (resolvedOn) {
         await db.collection('maintenancePreventiusTemplates').doc(resolvedTemplateId).set(
