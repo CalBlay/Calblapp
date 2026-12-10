@@ -121,7 +121,7 @@ test('restaurant centres keep priority over Pipeline when resolving LN', async (
   assert.equal(company.LN, 'Empresa')
 })
 
-test('normalizeZohoDeals preserves every proposed space without duplicates', async () => {
+test('normalizeZohoDeals preserves every current Finca_2 space without duplicates', async () => {
   const dependencies = {
     parseZohoDate: (value) => value || null,
     parseZohoTime: () => null,
@@ -162,6 +162,81 @@ test('normalizeZohoDeals preserves every proposed space without duplicates', asy
     'Masia Torreblanca',
     'Mirador de les Caves',
   ])
+})
+
+test('normalizeZohoDeals ignores stale Espai_2 locations when Finca_2 is informed', async () => {
+  const dependencies = {
+    parseZohoDate: (value) => value || null,
+    parseZohoTime: () => null,
+    getLN: async () => 'Casaments',
+    lnForMartaGranatoCommercial: (ln) => ln,
+    stripCode: (value) => String(value).replace(/\s*\([^)]+\)\s*/g, '').trim(),
+    normalizeIncomingZohoCode: (value) => value || null,
+    extractCodeFromName: (value) => String(value).match(/\(([^)]+)\)/)?.[1] || null,
+    isBadCode: () => false,
+    hasRestaurantKeyword: () => false,
+    findFincaForUbicacio: () => null,
+    extractZohoDisplayName: () => null,
+    operativeResponsableFromZohoDeal: () => '',
+    fincaLnForDeal: (ln) => ln,
+  }
+
+  const [deal] = await normalizeZohoDeals(
+    [{
+      id: 'mar-pau',
+      Deal_Name: 'MAR i PAU / 16/09/28 / Josep Masachs (CCB0004)',
+      Stage: 'Prereservar',
+      Pipeline: 'Bodas',
+      Fecha_del_evento: '2028-09-16',
+      Owner: { id: 'owner-1', name: 'Raquel Queralt' },
+      Finca_2: ['Josep Masachs (CCB0004)'],
+      Espai_2: [
+        'Clos la Plana (CCB00006)',
+        'Josep Masachs (CCB0004)',
+        'Mirador de les Caves (CCB00002)',
+        'Otra (CEU1017)',
+      ],
+    }],
+    dependencies
+  )
+
+  assert.equal(deal.Ubicacio, 'Josep Masachs')
+  assert.deepEqual(deal.Ubicacions, ['Josep Masachs'])
+})
+
+test('normalizeZohoDeals falls back to Espai_2 for legacy records without Finca_2', async () => {
+  const dependencies = {
+    parseZohoDate: (value) => value || null,
+    parseZohoTime: () => null,
+    getLN: async () => 'Empresa',
+    lnForMartaGranatoCommercial: (ln) => ln,
+    stripCode: (value) => String(value).replace(/\s*\([^)]+\)\s*/g, '').trim(),
+    normalizeIncomingZohoCode: (value) => value || null,
+    extractCodeFromName: (value) => String(value).match(/\(([^)]+)\)/)?.[1] || null,
+    isBadCode: () => false,
+    hasRestaurantKeyword: () => false,
+    findFincaForUbicacio: () => null,
+    extractZohoDisplayName: () => null,
+    operativeResponsableFromZohoDeal: () => '',
+    fincaLnForDeal: (ln) => ln,
+  }
+
+  const [deal] = await normalizeZohoDeals(
+    [{
+      id: 'legacy-space',
+      Deal_Name: 'Legacy',
+      Stage: 'Propuesta',
+      Pipeline: 'Corporativo',
+      Fecha_del_evento: '2028-10-01',
+      Owner: { id: 'owner-1', name: 'Anna Ferrete' },
+      Finca_2: [],
+      Espai_2: ['Mirador de les Caves (CCB00002)'],
+    }],
+    dependencies
+  )
+
+  assert.equal(deal.Ubicacio, 'Mirador de les Caves')
+  assert.deepEqual(deal.Ubicacions, ['Mirador de les Caves'])
 })
 
 test('classifyStage routes calentet to taronja and payment/RQ to verd', () => {

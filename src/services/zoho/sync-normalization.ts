@@ -242,7 +242,16 @@ export async function normalizeZohoDeals(
     let ln = pipelineLn || await deps.getLN(deal.Owner?.id)
     ln = deps.lnForMartaGranatoCommercial(ln, ownerCommercial)
 
-    const ubicacions = [...(deal.Finca_2 || []), ...(deal.Espai_2 || [])]
+    // `Finca_2` is the current Zoho source of truth. `Espai_2` is a legacy
+    // field which can retain selections that users have already removed from
+    // the opportunity (Zoho still returns those stale values through the API).
+    // Keep it only as a fallback for older records where Finca_2 is empty.
+    const finques = (deal.Finca_2 || []).filter((value) =>
+      String(value || '').trim()
+    )
+    const ubicacions = finques.length > 0
+      ? finques
+      : (deal.Espai_2 || []).filter((value) => String(value || '').trim())
     const ubicacioLabels = Array.from(
       new Map(
         ubicacions
