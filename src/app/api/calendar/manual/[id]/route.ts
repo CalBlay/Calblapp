@@ -26,6 +26,7 @@ import { revalidateEventsListCache } from '@/lib/eventsListCache'
 import { revalidateQuadrantsListCache } from '@/lib/quadrantsListCache'
 import { allowedCalendarLnsForUser } from '@/lib/calendar/calendarLnPermissions.server'
 import { isCalendarLnAllowed } from '@/lib/calendar/calendarLn'
+import { buildPreparationResetForCalendarDateChange } from '@/lib/logistics/calendarPreparationReset'
 
 function accessUserFromSession(user: {
   id: string
@@ -176,6 +177,10 @@ export async function PUT(req: NextRequest, { params }: { params: { id: string }
         ...readManualOverrideValues(previous),
       }
       let codeMeta: Record<string, unknown> = {}
+      const preparationReset =
+        collection === 'stage_verd'
+          ? buildPreparationResetForCalendarDateChange(previous, safeData)
+          : {}
 
       if (Object.prototype.hasOwnProperty.call(safeData, 'code')) {
         const prevCode = String(previous.code || '').trim()
@@ -224,6 +229,7 @@ export async function PUT(req: NextRequest, { params }: { params: { id: string }
         {
           ...safeData,
           ...codeMeta,
+          ...preparationReset,
           manualOverrides,
           manualOverrideValues,
           manualUpdatedAt: now,
