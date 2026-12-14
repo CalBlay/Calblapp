@@ -84,6 +84,36 @@ test('legacy quadrants still fall back to person and header hours', () => {
   assert.equal(person.endTime, '16:00')
 })
 
+test('arrival time follows person, group and quadrant precedence', () => {
+  const rows = collectQuadrantLinePersonnel({
+    startDate: '2026-11-10',
+    startTime: '12:00',
+    arrivalTime: '09:00',
+    treballadors: [
+      { id: 'w1', name: 'Anna' },
+      { id: 'w2', name: 'Pau' },
+    ],
+    groups: [
+      {
+        id: 'kitchen-a',
+        arrivalTime: '09:30',
+        roleLines: [
+          { personId: 'w1', personName: 'Anna', role: 'treballador', arrivalTime: '09:45' },
+          { personId: 'w2', personName: 'Pau', role: 'treballador' },
+        ],
+      },
+    ],
+  })
+
+  assert.deepEqual(
+    rows.map((row) => ({ name: row.name, startTime: row.startTime, arrivalTime: row.arrivalTime })),
+    [
+      { name: 'Anna', startTime: '12:00', arrivalTime: '09:45' },
+      { name: 'Pau', startTime: '12:00', arrivalTime: '09:30' },
+    ]
+  )
+})
+
 test('ETT slots stored as external workers are included in closing personnel', () => {
   const rows = collectQuadrantLinePersonnel({
     startDate: '2026-11-25',

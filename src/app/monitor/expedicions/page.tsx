@@ -36,6 +36,7 @@ import {
   PREPARATION_WAREHOUSE_LABELS,
 } from '@/lib/logistics/preparationWarehouses'
 import { isExpeditionsMonitorUser } from '@/lib/logistics/expeditionsMonitorAccess'
+import { filterValidatedLoadingEvents } from '@/lib/logistics/expeditionsMonitor'
 import { normalizeRole } from '@/lib/roles'
 import { cn } from '@/lib/utils'
 import { formatDateOnly } from '@/lib/date-format'
@@ -755,7 +756,7 @@ function buildLoadingRows(data: MonitorData): LoadingMonitorRow[] {
     if (!key) continue
     boardByCode.set(key, [...(boardByCode.get(key) || []), item])
   }
-  const rows: LoadingMonitorRow[] = data.loadingEvents.map((event) => {
+  const rows: LoadingMonitorRow[] = filterValidatedLoadingEvents(data.loadingEvents).map((event) => {
     const codeKey = normalizedKey(event.eventCode)
     const prep = prepByCode.get(codeKey)
     const boardItems = boardByCode.get(codeKey) || []

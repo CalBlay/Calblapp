@@ -43,6 +43,7 @@ type QRow = {
   startDate?: string
   meetingPoint?: string
   startTime?: string
+  arrivalTime?: string
   endTime?: string
   updatedAt?: unknown
   confirmedAt?: unknown
@@ -334,6 +335,7 @@ export async function GET(req: NextRequest) {
 
     for (const q of scopedRows) {
       const dept = q.department
+      const isKitchenDepartment = norm(dept) === 'cuina'
       const sourceUpdatedAt =
         toMillis(q.updatedAt) || toMillis(q.confirmedAt) || toMillis(q.createdAt)
       for (const person of collectQuadrantLinePersonnel(q)) {
@@ -347,7 +349,9 @@ export async function GET(req: NextRequest) {
           role: person.role,
           department: dept,
           meetingPoint: person.meetingPoint,
-          time: person.startTime,
+          time: isKitchenDepartment
+            ? person.arrivalTime || person.startTime
+            : person.startTime,
           plannedStartTime: person.plannedStartTime,
           startTimeReal: person.startTimeReal,
           endTime: person.endTime,

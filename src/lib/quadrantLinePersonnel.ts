@@ -7,6 +7,8 @@ export type QuadrantScheduledPerson = Record<string, unknown> & {
   startDate: string
   endDate: string
   startTime: string
+  /** Hora d'arribada operativa definida al quadrant (especialment per Cuina). */
+  arrivalTime: string
   /** Convocatòria original, abans d'una possible arribada tardana. */
   plannedStartTime: string
   /** Hora real d'arribada informada al tancament operatiu. */
@@ -250,6 +252,11 @@ function scheduledPerson(params: {
     // L'hora real passa a ser l'inici efectiu per a tots els consumidors
     // (informes, càrrega horària, costos i torns), sense perdre la convocatòria.
     startTime: startTimeReal || plannedStartTime,
+    arrivalTime:
+      text(line.arrivalTime) ||
+      text(group.arrivalTime) ||
+      text(base.arrivalTime) ||
+      text(doc.arrivalTime),
     plannedStartTime,
     startTimeReal,
     endTime:

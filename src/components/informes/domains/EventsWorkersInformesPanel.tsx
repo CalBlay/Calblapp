@@ -20,6 +20,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import SmartFilters from '@/components/filters/SmartFilters'
 import {
   CorporateFilterField,
+  CorporateFilterSearch,
   CorporateFilterSelect,
   CorporateFiltersShell,
 } from '@/components/layout/corporate-filters'
@@ -59,6 +60,35 @@ function currentWeekRange() {
     from: format(startOfWeek(today, { weekStartsOn: 1 }), 'yyyy-MM-dd'),
     to: format(endOfWeek(today, { weekStartsOn: 1 }), 'yyyy-MM-dd'),
   }
+}
+
+function normalizeEventSearch(value: unknown) {
+  return String(value ?? '')
+    .normalize('NFD')
+    .replace(/\p{Diacritic}/gu, '')
+    .toLocaleLowerCase('ca')
+    .replace(/[^a-z0-9]+/g, ' ')
+    .trim()
+}
+
+function matchesEventSearch(
+  entry: EventsWorkersOverview['entries'][number],
+  query: string
+) {
+  const tokens = normalizeEventSearch(query).split(/\s+/).filter(Boolean)
+  if (tokens.length === 0) return true
+
+  const haystack = normalizeEventSearch(
+    [
+      entry.eventCode,
+      entry.eventName,
+      entry.location,
+      entry.eventDate,
+      formatDateOnly(entry.eventDate, entry.eventDate),
+    ].join(' ')
+  )
+
+  return tokens.every((token) => haystack.includes(token))
 }
 
 type EventsWorkersExportRow = {
@@ -254,6 +284,7 @@ export function EventsWorkersInformesPanel() {
   const [eventsData, setEventsData] = useState<EventsWorkersOverview | null>(null)
   const [eventsLoading, setEventsLoading] = useState(false)
   const [eventsError, setEventsError] = useState<string | null>(null)
+  const [eventsSearch, setEventsSearch] = useState('')
   const [eventsDepartment, setEventsDepartment] = useState('')
   const [eventsWorker, setEventsWorker] = useState('')
   const [filterOptions, setFilterOptions] = useState<EventsWorkersOverview['filterOptions'] | null>(
@@ -420,13 +451,14 @@ export function EventsWorkersInformesPanel() {
       (eventsData?.entries ?? []).filter(
         (entry) =>
           !entry.noShow &&
+          matchesEventSearch(entry, eventsSearch) &&
           (!eventsDepartment || entry.department === eventsDepartment) &&
           (!eventsWorker ||
             (!entry.isEtt &&
               !hasEttWorkerMarker(entry.workerName) &&
               entry.workerName === eventsWorker))
       ),
-    [eventsData, eventsDepartment, eventsWorker]
+    [eventsData, eventsDepartment, eventsSearch, eventsWorker]
   )
 
   const eventExportRows = useMemo(
@@ -660,7 +692,7 @@ export function EventsWorkersInformesPanel() {
             <SmartFilters
               role="Direcció"
               modeDefault="week"
-              modeOptions={['week', 'month', 'year', 'range']}
+              modeOptions={['week', 'day', 'month', 'year', 'range']}
               initialStart={defaultEventsRange.from}
               initialEnd={defaultEventsRange.to}
               showDepartment={false}
@@ -677,6 +709,19 @@ export function EventsWorkersInformesPanel() {
                 }
               }}
             />
+            <CorporateFilterField
+              label="Cerca intel·ligent"
+              htmlFor="events-report-search"
+              className="min-w-[240px] flex-1"
+            >
+              <CorporateFilterSearch
+                id="events-report-search"
+                value={eventsSearch}
+                onChange={(event) => setEventsSearch(event.target.value)}
+                placeholder="Nom, codi, ubicació o data..."
+                autoComplete="off"
+              />
+            </CorporateFilterField>
             <CorporateFilterField label="Departament" htmlFor="events-report-department">
               <CorporateFilterSelect
                 id="events-report-department"
