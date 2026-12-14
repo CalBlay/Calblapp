@@ -9,7 +9,10 @@ import {
   type IncidentMeetingAttendee,
   type IncidentMeetingSession,
 } from '@/lib/incidentMeetingSession'
-import { requireIncidentsMeetingMinutes } from '@/lib/server/incidentsApiAuth'
+import {
+  requireIncidentsMeetingMinutes,
+  requireIncidentsMeetingMinutesDelete,
+} from '@/lib/server/incidentsApiAuth'
 import {
   loadDefaultMeetingAttendees,
   refreshMeetingSessionAttendees,
@@ -250,6 +253,30 @@ export async function PATCH(req: Request) {
   } catch (e) {
     const message = e instanceof Error ? e.message : 'Error intern'
     console.error('[incidents/meeting-minutes PATCH]', e)
+    return NextResponse.json({ error: message }, { status: 500 })
+  }
+}
+
+export async function DELETE(req: Request) {
+  try {
+    const auth = await requireIncidentsMeetingMinutesDelete()
+    if (!auth.ok) return auth.res
+
+    const { searchParams } = new URL(req.url)
+    const id = String(searchParams.get('id') || '').trim()
+    if (!id) return NextResponse.json({ error: 'Falta id' }, { status: 400 })
+
+    const ref = firestoreAdmin.collection(COLLECTION).doc(id)
+    const snap = await ref.get()
+    if (!snap.exists) {
+      return NextResponse.json({ error: 'Acta no trobada' }, { status: 404 })
+    }
+
+    await ref.delete()
+    return NextResponse.json({ ok: true, id }, { status: 200 })
+  } catch (e) {
+    const message = e instanceof Error ? e.message : 'Error intern'
+    console.error('[incidents/meeting-minutes DELETE]', e)
     return NextResponse.json({ error: message }, { status: 500 })
   }
 }

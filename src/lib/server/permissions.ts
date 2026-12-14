@@ -45,6 +45,7 @@ import {
   INCIDENTS_ACTION,
   INCIDENTS_CATEGORY_EDIT_PERM,
   INCIDENTS_COMMAND_BOARD_PERM,
+  INCIDENTS_MEETING_MINUTES_DELETE_PERM,
   INCIDENTS_MEETING_MINUTES_PERM,
   INCIDENTS_QUADRE_PATH,
   INCIDENTS_TYPOLOGIES_MANAGE_PERM,
@@ -347,6 +348,19 @@ export async function isUiPermissionGranted(params: {
       )
       if (eff !== 'allow') return false
       return incidentsActionBaseAccess(params.user, base, INCIDENTS_ACTION.MEETING_MINUTES)
+    }
+
+    if (parsed.action === INCIDENTS_ACTION.MEETING_MINUTES_DELETE) {
+      const eff = await getClientOverrideEffectForPermission(
+        params.user.id,
+        INCIDENTS_MEETING_MINUTES_DELETE_PERM
+      )
+      if (eff !== 'allow') return false
+      return incidentsActionBaseAccess(
+        params.user,
+        base,
+        INCIDENTS_ACTION.MEETING_MINUTES_DELETE
+      )
     }
 
     if (parsed.action === INCIDENTS_ACTION.COMMAND_BOARD) {

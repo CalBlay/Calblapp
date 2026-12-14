@@ -5,6 +5,7 @@ import { canEditUiPath, canViewUiPath, isUiPermissionGranted } from '@/lib/serve
 import {
   INCIDENTS_CATEGORY_EDIT_PERM,
   INCIDENTS_COMMAND_BOARD_PERM,
+  INCIDENTS_MEETING_MINUTES_DELETE_PERM,
   INCIDENTS_MEETING_MINUTES_PERM,
   INCIDENTS_TYPOLOGIES_MANAGE_PERM,
   INCIDENTS_QUADRE_PATH,
@@ -78,6 +79,26 @@ export async function requireIncidentsMeetingMinutes(): Promise<AuthSuccess | Au
   const granted = await isUiPermissionGranted({
     user: { ...accessUser, id: userId },
     permission: INCIDENTS_MEETING_MINUTES_PERM,
+  })
+  if (!granted) {
+    return { ok: false, res: NextResponse.json({ error: 'Sense permisos' }, { status: 403 }) }
+  }
+  return auth
+}
+
+export async function requireIncidentsMeetingMinutesDelete(): Promise<AuthSuccess | AuthFailure> {
+  const auth = await requireAuth()
+  if (!auth.ok) return auth
+
+  const accessUser = accessUserFromAuth(auth.user)
+  const userId = String(accessUser.id || '').trim()
+  if (!userId) {
+    return { ok: false, res: NextResponse.json({ error: 'Sense permisos' }, { status: 403 }) }
+  }
+
+  const granted = await isUiPermissionGranted({
+    user: { ...accessUser, id: userId },
+    permission: INCIDENTS_MEETING_MINUTES_DELETE_PERM,
   })
   if (!granted) {
     return { ok: false, res: NextResponse.json({ error: 'Sense permisos' }, { status: 403 }) }

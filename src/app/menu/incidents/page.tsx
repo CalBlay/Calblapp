@@ -12,6 +12,7 @@ import {
   Clock3,
   FileText,
   LayoutDashboard,
+  Plus,
   Tags,
 } from 'lucide-react'
 import { loadXlsx } from '@/lib/loadXlsx'
@@ -36,6 +37,7 @@ import {
   INCIDENTS_CATEGORY_EDIT_PERM,
   INCIDENTS_COMMAND_BOARD_PERM,
   INCIDENTS_ACCIONS_PATH,
+  INCIDENTS_MEETING_MINUTES_DELETE_PERM,
   INCIDENTS_MEETING_MINUTES_PERM,
   INCIDENTS_TYPOLOGIES_MANAGE_PERM,
   INCIDENTS_QUADRE_PATH,
@@ -45,6 +47,15 @@ import ResetFilterButton from '@/components/ui/ResetFilterButton'
 import { useFilters } from '@/context/FiltersContext'
 import ExportMenu from '@/components/export/ExportMenu'
 import { Button } from '@/components/ui/button'
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog'
+import { toast } from '@/components/ui/use-toast'
 import MeetingMinutesDialog from './components/MeetingMinutesDialog'
 import MeetingMinutesHistoryDialog from './components/MeetingMinutesHistoryDialog'
 import IncidentNotificationsBell from './components/IncidentNotificationsBell'
@@ -57,7 +68,7 @@ import { typography } from '@/lib/typography'
 import { cn } from '@/lib/utils'
 import type {
   IncidentMeetingComment,
-  IncidentMeetingComments,
+  IncidentMeetingSession,
 } from '@/lib/incidentMeetingSession'
 
 const INCIDENT_DATE_MODE_LABELS: Record<'all' | 'event', string> = {
@@ -122,13 +133,18 @@ export default function IncidentsPage() {
   const { ready: uiPermsReady, hasAction } = useUiPermissions()
   const canSeeQuadre = uiPermsReady && hasAction(INCIDENTS_COMMAND_BOARD_PERM)
   const canMeetingMinutes = uiPermsReady && hasAction(INCIDENTS_MEETING_MINUTES_PERM)
+  const canDeleteMeetingMinutes =
+    uiPermsReady && hasAction(INCIDENTS_MEETING_MINUTES_DELETE_PERM)
   const canEditIncidentCategory = uiPermsReady && hasAction(INCIDENTS_CATEGORY_EDIT_PERM)
   const canEditTipologies = uiPermsReady && hasAction(INCIDENTS_TYPOLOGIES_MANAGE_PERM)
   const [meetingMinutesOpen, setMeetingMinutesOpen] = useState(false)
   const [meetingMinutesHistoryOpen, setMeetingMinutesHistoryOpen] = useState(false)
+  const [newActaDialogOpen, setNewActaDialogOpen] = useState(false)
+  const [newActaPeriod, setNewActaPeriod] = useState({ from: '', to: '' })
+  const [creatingMeetingActa, setCreatingMeetingActa] = useState(false)
   const [meetingActaStatus, setMeetingActaStatus] = useState<'draft' | 'finalized' | null>(null)
   const [activeMeetingSessionId, setActiveMeetingSessionId] = useState<string | null>(null)
-  const [activeMeetingComments, setActiveMeetingComments] = useState<IncidentMeetingComments>({})
+  const [meetingSessions, setMeetingSessions] = useState<IncidentMeetingSession[]>([])
   const [selectedMeetingSessionId, setSelectedMeetingSessionId] = useState<string | null>(null)
   const [selectedMeetingSession, setSelectedMeetingSession] = useState<import('@/lib/incidentMeetingSession').IncidentMeetingSession | null>(null)
   const [incidentCategoryOptions, setIncidentCategoryOptions] = useState<Array<{ id: string; label: string }>>([])
@@ -136,32 +152,48 @@ export default function IncidentsPage() {
 
   useEffect(() => {
     if (!canMeetingMinutes) return
-    void fetch('/api/incidents/meeting-minutes', { cache: 'no-store' })
-      .then((r) => r.json())
-      .then((json) => {
-        const status = json?.session?.status
-        const sessionId = String(json?.session?.id || '').trim()
+    const loadJson = async (url: string) => {
+      const response = await fetch(url, { cache: 'no-store' })
+      const json = await response.json().catch(() => ({}))
+      if (!response.ok) throw new Error(String(json?.error || 'Error carregant actes'))
+      return json
+    }
+
+    void Promise.all([
+      loadJson('/api/incidents/meeting-minutes'),
+      loadJson('/api/incidents/meeting-minutes?history=1&limit=200'),
+    ])
+      .then(([activeJson, historyJson]) => {
+        const status = activeJson?.session?.status
+        const sessionId = String(activeJson?.session?.id || '').trim()
         setMeetingActaStatus(status === 'finalized' ? 'finalized' : status === 'draft' ? 'draft' : null)
         setActiveMeetingSessionId(sessionId || null)
-        setActiveMeetingComments(json?.session?.incidentComments || {})
+        setMeetingSessions(
+          Array.isArray(historyJson?.sessions)
+            ? (historyJson.sessions as IncidentMeetingSession[])
+            : []
+        )
       })
       .catch(() => {
         setMeetingActaStatus(null)
         setActiveMeetingSessionId(null)
-        setActiveMeetingComments({})
+        setMeetingSessions([])
       })
   }, [canMeetingMinutes, meetingMinutesHistoryOpen, meetingMinutesOpen, selectedMeetingSessionId])
 
   const handleMeetingCommentSaved = React.useCallback(
     (incidentId: string, comment: IncidentMeetingComment | null) => {
-      setActiveMeetingComments((current) => {
-        const next = { ...current }
-        if (comment) next[incidentId] = comment
-        else delete next[incidentId]
-        return next
-      })
+      setMeetingSessions((current) =>
+        current.map((meetingSession) => {
+          if (meetingSession.id !== activeMeetingSessionId) return meetingSession
+          const incidentComments = { ...meetingSession.incidentComments }
+          if (comment) incidentComments[incidentId] = comment
+          else delete incidentComments[incidentId]
+          return { ...meetingSession, incidentComments }
+        })
+      )
     },
-    []
+    [activeMeetingSessionId]
   )
 
   useEffect(() => {
@@ -195,6 +227,10 @@ export default function IncidentsPage() {
   }
 
   const openActiveMeetingMinutes = () => {
+    if (!activeMeetingSessionId) {
+      openNewActaDialog()
+      return
+    }
     setSelectedMeetingSessionId(null)
     setSelectedMeetingSession(null)
     setMeetingMinutesOpen(true)
@@ -204,6 +240,14 @@ export default function IncidentsPage() {
     setSelectedMeetingSession(session)
     setSelectedMeetingSessionId(session.id)
     setMeetingMinutesOpen(true)
+  }
+
+  const handleMeetingActaDeleted = (sessionId: string) => {
+    setMeetingSessions((current) => current.filter((session) => session.id !== sessionId))
+    if (activeMeetingSessionId === sessionId) {
+      setActiveMeetingSessionId(null)
+      setMeetingActaStatus(null)
+    }
   }
   const [dateResetSignal, setDateResetSignal] = useState(0)
   const [defaultFiltersReady, setDefaultFiltersReady] = useState(false)
@@ -223,6 +267,85 @@ export default function IncidentsPage() {
     isMarketingUser && !marketingDefaultSuppressed && filters.categoryLabel === 'all'
       ? MARKETING_DEFAULT_CATEGORY_FILTER
       : filters.categoryLabel
+
+  const openNewActaDialog = () => {
+    setNewActaPeriod({
+      from: String(filters.from || ''),
+      to: String(filters.to || ''),
+    })
+    setNewActaDialogOpen(true)
+  }
+
+  const handleNewActaPeriodChange = React.useCallback((next: SmartFiltersChange) => {
+    if (!next.start || !next.end) return
+    setNewActaPeriod((current) => {
+      if (current.from === next.start && current.to === next.end) return current
+      return { from: next.start || '', to: next.end || '' }
+    })
+  }, [])
+
+  const createMeetingActa = async () => {
+    if (creatingMeetingActa) return
+    if (!newActaPeriod.from || !newActaPeriod.to) {
+      toast({
+        title: 'Període obligatori',
+        description: 'Indica la data inicial i la data final de la nova acta.',
+        variant: 'destructive',
+      })
+      return
+    }
+    if (newActaPeriod.from > newActaPeriod.to) {
+      toast({
+        title: 'Període incorrecte',
+        description: 'La data final no pot ser anterior a la data inicial.',
+        variant: 'destructive',
+      })
+      return
+    }
+    setCreatingMeetingActa(true)
+    try {
+      const response = await fetch('/api/incidents/meeting-minutes', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          forceNew: true,
+          notes: '',
+          incidentFilters: {
+            from: newActaPeriod.from,
+            to: newActaPeriod.to,
+            department: filters.department,
+            importance: filters.importance,
+            categoryLabel: effectiveCategoryLabel,
+            status: filters.status,
+          },
+        }),
+      })
+      const json = await response.json().catch(() => ({}))
+      if (!response.ok || !json.session) {
+        throw new Error(String(json?.error || 'No s\'ha pogut crear la nova acta'))
+      }
+
+      setSelectedMeetingSessionId(null)
+      setSelectedMeetingSession(null)
+      setMeetingActaStatus('draft')
+      setActiveMeetingSessionId(String(json.session.id || '').trim() || null)
+      setMeetingSessions((current) => [
+        json.session as IncidentMeetingSession,
+        ...current.filter((meetingSession) => meetingSession.id !== json.session.id),
+      ])
+      setNewActaDialogOpen(false)
+      setMeetingMinutesOpen(true)
+      toast({ title: 'Nova acta creada' })
+    } catch (error) {
+      toast({
+        title: 'Error creant l\'acta',
+        description: error instanceof Error ? error.message : 'Error inesperat',
+        variant: 'destructive',
+      })
+    } finally {
+      setCreatingMeetingActa(false)
+    }
+  }
 
   const deepLinkIncidentId = searchParamsSafe.get('incidentId')?.trim() || ''
   const shouldExpandOps = searchParamsSafe.get('ops') === '1'
@@ -684,26 +807,30 @@ export default function IncidentsPage() {
                   type="button"
                   variant="ghost"
                   size="sm"
-                  title={
-                    meetingActaStatus === 'draft'
-                      ? 'Apunts de la reunió'
-                      : meetingActaStatus === 'finalized'
-                        ? 'Tancar acta'
-                        : 'Acta de la reunió'
-                  }
+                  title="Crear una nova acta"
+                  aria-label="Crear una nova acta"
                   className="h-8 gap-1.5 whitespace-nowrap px-2 text-slate-700 hover:bg-white hover:text-slate-950"
-                  disabled={loading}
-                  onClick={openActiveMeetingMinutes}
+                  onClick={openNewActaDialog}
                 >
-                  <FileText className="h-4 w-4 shrink-0" aria-hidden />
+                  <Plus className="h-4 w-4 shrink-0" aria-hidden />
                   <span className="hidden lg:inline">
-                    {meetingActaStatus === 'draft'
-                      ? 'Apunts'
-                      : meetingActaStatus === 'finalized'
-                        ? 'Tancar acta'
-                        : 'Acta'}
+                    {creatingMeetingActa ? 'Creant…' : 'Nova acta'}
                   </span>
                 </Button>
+                {meetingActaStatus === 'draft' ? (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    title="Obrir l'acta en curs"
+                    className="h-8 gap-1.5 whitespace-nowrap px-2 text-slate-700 hover:bg-white hover:text-slate-950"
+                    disabled={loading}
+                    onClick={openActiveMeetingMinutes}
+                  >
+                    <FileText className="h-4 w-4 shrink-0" aria-hidden />
+                    <span className="hidden lg:inline">Acta oberta</span>
+                  </Button>
+                ) : null}
                 <Button
                   type="button"
                   variant="ghost"
@@ -725,6 +852,56 @@ export default function IncidentsPage() {
 
       {canMeetingMinutes ? (
         <>
+          <Dialog
+            open={newActaDialogOpen}
+            onOpenChange={(open) => {
+              if (!creatingMeetingActa) setNewActaDialogOpen(open)
+            }}
+          >
+            <DialogContent className="sm:max-w-xl">
+              <DialogHeader>
+                <DialogTitle>Crear una nova acta</DialogTitle>
+                <DialogDescription>
+                  Indica el període d'esdeveniments que quedarà inclòs en aquesta acta.
+                </DialogDescription>
+              </DialogHeader>
+
+              <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-3">
+                <SmartFilters
+                  modeDefault="week"
+                  modeOptions={['week', 'month', 'year', 'range']}
+                  role="Direcció"
+                  initialStart={newActaPeriod.from || undefined}
+                  initialEnd={newActaPeriod.to || undefined}
+                  onChange={handleNewActaPeriodChange}
+                  showDepartment={false}
+                  showWorker={false}
+                  showLocation={false}
+                  showStatus={false}
+                  showImportance={false}
+                  showAdvanced={false}
+                />
+              </div>
+
+              <DialogFooter>
+                <Button
+                  type="button"
+                  variant="outline"
+                  disabled={creatingMeetingActa}
+                  onClick={() => setNewActaDialogOpen(false)}
+                >
+                  Cancel·lar
+                </Button>
+                <Button
+                  type="button"
+                  disabled={creatingMeetingActa || !newActaPeriod.from || !newActaPeriod.to}
+                  onClick={() => void createMeetingActa()}
+                >
+                  {creatingMeetingActa ? 'Creant…' : 'Crear acta'}
+                </Button>
+              </DialogFooter>
+            </DialogContent>
+          </Dialog>
           <MeetingMinutesDialog
             open={meetingMinutesOpen}
             onOpenChange={handleMeetingMinutesOpenChange}
@@ -733,12 +910,13 @@ export default function IncidentsPage() {
             onSessionStatusChange={selectedMeetingSessionId ? undefined : setMeetingActaStatus}
             sessionId={selectedMeetingSessionId}
             initialSession={selectedMeetingSession}
+            canDelete={canDeleteMeetingMinutes}
+            onDeleted={handleMeetingActaDeleted}
           />
           <MeetingMinutesHistoryDialog
             open={meetingMinutesHistoryOpen}
             onOpenChange={setMeetingMinutesHistoryOpen}
             onPickSession={openMeetingSessionFromHistory}
-            activeSessionId={activeMeetingSessionId}
           />
         </>
       ) : null}
@@ -819,9 +997,8 @@ export default function IncidentsPage() {
             canDeleteIncident={canDeleteRow}
             canEditCategory={canEditIncidentCategory}
             categoryOptions={incidentCategoryOptions}
-            meetingSessionId={activeMeetingSessionId}
-            meetingSessionStatus={meetingActaStatus}
-            meetingComments={activeMeetingComments}
+            activeMeetingSessionId={activeMeetingSessionId}
+            meetingSessions={meetingSessions}
             onMeetingCommentSaved={handleMeetingCommentSaved}
           />
         </div>

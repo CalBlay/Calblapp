@@ -1,7 +1,7 @@
 'use client'
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react'
-import { Clock3, FileText, Mail, RefreshCw } from 'lucide-react'
+import { Clock3, FileText, RefreshCw } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import {
   Dialog,
@@ -19,7 +19,6 @@ type Props = {
   open: boolean
   onOpenChange: (open: boolean) => void
   onPickSession: (session: IncidentMeetingSession) => void
-  activeSessionId?: string | null
 }
 
 function formatDateTime(value?: string | null) {
@@ -45,24 +44,10 @@ function periodLabel(session: IncidentMeetingSession) {
   return from && to ? `${fromLabel} - ${toLabel}` : fromLabel || toLabel
 }
 
-function notesPreview(value?: string | null) {
-  const normalized = String(value || '')
-    .replace(/\r/g, '')
-    .split('\n')
-    .map((line) => line.trim())
-    .filter(Boolean)
-    .join('\n')
-    .trim()
-
-  if (!normalized) return ''
-  return normalized.length > 280 ? `${normalized.slice(0, 280).trim()}...` : normalized
-}
-
 export default function MeetingMinutesHistoryDialog({
   open,
   onOpenChange,
   onPickSession,
-  activeSessionId,
 }: Props) {
   const [sessions, setSessions] = useState<IncidentMeetingSession[]>([])
   const [loading, setLoading] = useState(false)
@@ -70,7 +55,7 @@ export default function MeetingMinutesHistoryDialog({
   const loadHistory = useCallback(async () => {
     setLoading(true)
     try {
-      const res = await fetch('/api/incidents/meeting-minutes?history=1&limit=80', { cache: 'no-store' })
+      const res = await fetch('/api/incidents/meeting-minutes?history=1&limit=200', { cache: 'no-store' })
       const json = await res.json().catch(() => ({}))
       if (!res.ok) throw new Error(String(json?.error || 'Error carregant historial'))
       setSessions(Array.isArray(json.sessions) ? (json.sessions as IncidentMeetingSession[]) : [])
@@ -113,7 +98,7 @@ export default function MeetingMinutesHistoryDialog({
                 Historial d'actes
               </DialogTitle>
               <DialogDescription className={typography('bodySm')}>
-                Recupera esborranys, consulta actes anteriors i torna-les a obrir per imprimir o reenviar.
+                Consulta totes les actes. Clica el període per obrir-ne una.
               </DialogDescription>
             </div>
             <Button type="button" variant="outline" size="sm" onClick={() => void loadHistory()} disabled={loading}>
@@ -136,23 +121,25 @@ export default function MeetingMinutesHistoryDialog({
                     <h3 className={cn(typography('label'), 'text-slate-700')}>{group.label}</h3>
                     <div className="space-y-2">
                       {group.items.map((session) => {
-                        const isCurrent = activeSessionId && activeSessionId === session.id
                         const sent = Boolean(session.emailSentAt)
-                        const preview = notesPreview(session.notes)
                         return (
                           <article
                             key={session.id}
-                            className={cn(
-                              'rounded-xl border border-slate-200 bg-white p-4 shadow-sm',
-                              isCurrent && 'border-slate-900 ring-1 ring-slate-900/10'
-                            )}
+                            className="flex flex-col gap-3 rounded-xl border border-slate-200 bg-white p-3 shadow-sm sm:flex-row sm:items-center sm:justify-between"
                           >
-                            <div className="flex flex-col gap-3 md:flex-row md:items-start md:justify-between">
-                              <div className="space-y-2">
+                              <div className="min-w-0 space-y-1">
                                 <div className="flex flex-wrap items-center gap-2">
-                                  <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-semibold text-slate-700">
-                                    {periodLabel(session)}
-                                  </span>
+                                  <button
+                                    type="button"
+                                    className="inline-flex items-center gap-2 text-left text-sm font-semibold text-slate-900 hover:text-blue-700 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
+                                    onClick={() => {
+                                      onPickSession(session)
+                                      onOpenChange(false)
+                                    }}
+                                  >
+                                    <FileText className="h-4 w-4 shrink-0" />
+                                    Acta · {periodLabel(session)}
+                                  </button>
                                   <span
                                     className={cn(
                                       'rounded-full px-2.5 py-0.5 text-xs font-semibold',
@@ -171,55 +158,11 @@ export default function MeetingMinutesHistoryDialog({
                                   >
                                     {sent ? 'Enviada' : 'Pendent d’enviar'}
                                   </span>
-                                  {isCurrent ? (
-                                    <span className="rounded-full bg-slate-900 px-2.5 py-0.5 text-xs font-semibold text-white">
-                                      Activa
-                                    </span>
-                                  ) : null}
                                 </div>
-                                <div className={cn('grid gap-1 text-slate-600 sm:grid-cols-2', typography('bodySm'))}>
-                                  <p>Creada per: {session.createdByName || '-'}</p>
-                                  <p>Actualitzada: {formatDateTime(session.updatedAt)}</p>
-                                  <p>Finalitzada: {formatDateTime(session.finalizedAt)}</p>
-                                  <p>Enviada: {formatDateTime(session.emailSentAt)}</p>
-                                </div>
-                                {preview ? (
-                                  <div className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2">
-                                    <p
-                                      className={cn(
-                                        typography('bodyXs'),
-                                        'mb-1 font-medium uppercase tracking-wide text-slate-500'
-                                      )}
-                                    >
-                                      Anotacions
-                                    </p>
-                                    <p className={cn('whitespace-pre-wrap text-slate-700', typography('bodySm'))}>
-                                      {preview}
-                                    </p>
-                                  </div>
-                                ) : null}
+                                <p className={cn('text-slate-500', typography('bodyXs'))}>
+                                  {session.createdByName || 'Usuari desconegut'} · Actualitzada {formatDateTime(session.updatedAt)}
+                                </p>
                               </div>
-                              <div className="flex shrink-0 flex-wrap gap-2">
-                                <Button
-                                  type="button"
-                                  variant="outline"
-                                  size="sm"
-                                  onClick={() => {
-                                    onPickSession(session)
-                                    onOpenChange(false)
-                                  }}
-                                >
-                                  <FileText className="mr-2 h-4 w-4" />
-                                  Obrir acta
-                                </Button>
-                                {sent ? (
-                                  <span className={cn('inline-flex items-center text-slate-500', typography('bodyXs'))}>
-                                    <Mail className="mr-1 h-3.5 w-3.5" />
-                                    Reenviable des de l'acta
-                                  </span>
-                                ) : null}
-                              </div>
-                            </div>
                           </article>
                         )
                       })}

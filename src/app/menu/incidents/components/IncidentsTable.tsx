@@ -11,8 +11,7 @@ import { Incident, type IncidentAction } from '@/hooks/useIncidents'
 import { groupIncidentsByDayAndEvent, type IncidentDaySort } from '@/lib/incidentsMeetingMinutes'
 import type {
   IncidentMeetingComment,
-  IncidentMeetingComments,
-  IncidentMeetingSessionStatus,
+  IncidentMeetingSession,
 } from '@/lib/incidentMeetingSession'
 
 interface Props {
@@ -29,10 +28,32 @@ interface Props {
   canDeleteIncident: (incident: Incident) => boolean
   canEditCategory: boolean
   categoryOptions: Array<{ id: string; label: string }>
-  meetingSessionId?: string | null
-  meetingSessionStatus?: IncidentMeetingSessionStatus | null
-  meetingComments?: IncidentMeetingComments
+  activeMeetingSessionId?: string | null
+  meetingSessions?: IncidentMeetingSession[]
   onMeetingCommentSaved?: (incidentId: string, comment: IncidentMeetingComment | null) => void
+}
+
+function sessionContainsDay(session: IncidentMeetingSession, day: string) {
+  const from = String(session.incidentFilters.from || '').slice(0, 10)
+  const to = String(session.incidentFilters.to || '').slice(0, 10)
+  return Boolean(day && from && to && day >= from && day <= to)
+}
+
+function meetingSessionForDay(
+  sessions: IncidentMeetingSession[],
+  activeSessionId: string | null | undefined,
+  day: string
+) {
+  const activeDraft = sessions.find(
+    (session) =>
+      session.id === activeSessionId &&
+      session.status === 'draft' &&
+      sessionContainsDay(session, day)
+  )
+  if (activeDraft) return activeDraft
+  return sessions.find(
+    (session) => session.status === 'finalized' && sessionContainsDay(session, day)
+  ) || null
 }
 
 function formatDayLabel(day: string) {
@@ -63,9 +84,8 @@ export default function IncidentsTable({
   canDeleteIncident,
   canEditCategory,
   categoryOptions,
-  meetingSessionId,
-  meetingSessionStatus,
-  meetingComments = {},
+  activeMeetingSessionId,
+  meetingSessions = [],
   onMeetingCommentSaved,
 }: Props) {
   const [imagesIncident, setImagesIncident] = useState<Incident | null>(null)
@@ -81,11 +101,17 @@ export default function IncidentsTable({
       />
 
       <div className="space-y-6 p-3 sm:space-y-7 sm:p-4 lg:space-y-6 lg:p-4">
-        {dayEntries.map(({ day, events, totalCount }) => (
-          <section
-            key={day || 'sense-data'}
-            className="rounded-2xl border border-slate-200/80 bg-slate-50/70 p-3 shadow-inner sm:p-4"
-          >
+        {dayEntries.map(({ day, events, totalCount }) => {
+          const meetingSession = meetingSessionForDay(
+            meetingSessions,
+            activeMeetingSessionId,
+            day
+          )
+          return (
+            <section
+              key={day || 'sense-data'}
+              className="rounded-2xl border border-slate-200/80 bg-slate-50/70 p-3 shadow-inner sm:p-4"
+            >
             <header className="mb-2 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-blue-100 bg-blue-50/70 px-3 py-2 shadow-sm lg:mb-1.5 lg:px-2.5 lg:py-1.5">
               <h2 className="flex flex-wrap items-center gap-2 text-sm font-semibold leading-tight text-gray-800 sm:text-base">
                 {formatDayLabel(day)}
@@ -117,15 +143,16 @@ export default function IncidentsTable({
                   canDeleteIncident={canDeleteIncident}
                   canEditCategory={canEditCategory}
                   categoryOptions={categoryOptions}
-                  meetingSessionId={meetingSessionId}
-                  meetingSessionStatus={meetingSessionStatus}
-                  meetingComments={meetingComments}
+                  meetingSessionId={meetingSession?.id}
+                  meetingSessionStatus={meetingSession?.status}
+                  meetingComments={meetingSession?.incidentComments || {}}
                   onMeetingCommentSaved={onMeetingCommentSaved}
                 />
               ))}
             </div>
-          </section>
-        ))}
+            </section>
+          )
+        })}
       </div>
     </section>
   )

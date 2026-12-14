@@ -35,6 +35,7 @@ import {
   INCIDENTS_ACTION,
   INCIDENTS_CATEGORY_EDIT_PERM,
   INCIDENTS_COMMAND_BOARD_PERM,
+  INCIDENTS_MEETING_MINUTES_DELETE_PERM,
   INCIDENTS_MEETING_MINUTES_PERM,
   INCIDENTS_QUADRE_PATH,
   INCIDENTS_TYPOLOGIES_MANAGE_PERM,
@@ -162,6 +163,7 @@ const ACTION_CATALOG: Array<{ path: string; action: string }> = [
   }),
   { path: INCIDENTS_UI_PATH, action: 'command-board' },
   { path: INCIDENTS_UI_PATH, action: 'meeting-minutes' },
+  { path: INCIDENTS_UI_PATH, action: 'meeting-minutes:delete' },
   { path: MAINTENANCE_TICKETS_UI_PATH, action: MAINTENANCE_TICKETS_ACTION.DELETE },
   { path: MAINTENANCE_TICKETS_UI_PATH, action: MAINTENANCE_TICKETS_ACTION.MANAGE },
   { path: MAINTENANCE_TICKETS_UI_PATH, action: MAINTENANCE_TICKETS_ACTION.VALIDATE },
@@ -493,6 +495,17 @@ export async function GET() {
     incidentsActionBaseAccess(accessUser, incidentsActionBase, INCIDENTS_ACTION.MEETING_MINUTES)
   ) {
     actions[INCIDENTS_MEETING_MINUTES_PERM] = true
+  }
+
+  if (
+    effectFor(assignment, INCIDENTS_MEETING_MINUTES_DELETE_PERM) === 'allow' &&
+    incidentsActionBaseAccess(
+      accessUser,
+      incidentsActionBase,
+      INCIDENTS_ACTION.MEETING_MINUTES_DELETE
+    )
+  ) {
+    actions[INCIDENTS_MEETING_MINUTES_DELETE_PERM] = true
   }
 
   if (

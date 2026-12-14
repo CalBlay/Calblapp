@@ -12,6 +12,7 @@ import { PREPARATION_WAREHOUSE_LABELS } from '@/lib/logistics/preparationWarehou
 import {
   INCIDENTS_CATEGORY_EDIT_PERM,
   INCIDENTS_COMMAND_BOARD_PERM,
+  INCIDENTS_MEETING_MINUTES_DELETE_PERM,
   INCIDENTS_MEETING_MINUTES_PERM,
   INCIDENTS_TYPOLOGIES_MANAGE_PERM,
 } from '@/lib/incidentsPermissions'
@@ -361,6 +362,10 @@ export const PERMISSION_ACTION_GROUPS: PermissionActionGroup[] = [
       {
         key: INCIDENTS_MEETING_MINUTES_PERM,
         label: 'Acta reunió',
+      },
+      {
+        key: INCIDENTS_MEETING_MINUTES_DELETE_PERM,
+        label: 'Eliminar actes de reunió',
       },
       {
         key: INCIDENTS_CATEGORY_EDIT_PERM,

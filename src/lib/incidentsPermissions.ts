@@ -7,6 +7,7 @@ export const INCIDENTS_ACCIONS_PATH = '/menu/incidents/accions'
 
 export const INCIDENTS_ACTION = {
   MEETING_MINUTES: 'meeting-minutes',
+  MEETING_MINUTES_DELETE: 'meeting-minutes:delete',
   COMMAND_BOARD: 'command-board',
   CATEGORY_EDIT: 'category-edit',
   TYPOLOGIES_MANAGE: 'typologies-manage',
@@ -15,6 +16,11 @@ export const INCIDENTS_ACTION = {
 export const INCIDENTS_MEETING_MINUTES_PERM = PERM.action(
   INCIDENTS_UI_PATH,
   INCIDENTS_ACTION.MEETING_MINUTES
+)
+
+export const INCIDENTS_MEETING_MINUTES_DELETE_PERM = PERM.action(
+  INCIDENTS_UI_PATH,
+  INCIDENTS_ACTION.MEETING_MINUTES_DELETE
 )
 
 export const INCIDENTS_COMMAND_BOARD_PERM = PERM.action(
@@ -38,7 +44,10 @@ export function incidentsActionBaseAccess(
   opts: { canViewIncidents: boolean; canEditIncidents: boolean; canViewQuadrePath: boolean },
   action: (typeof INCIDENTS_ACTION)[keyof typeof INCIDENTS_ACTION]
 ): boolean {
-  if (action === INCIDENTS_ACTION.MEETING_MINUTES) {
+  if (
+    action === INCIDENTS_ACTION.MEETING_MINUTES ||
+    action === INCIDENTS_ACTION.MEETING_MINUTES_DELETE
+  ) {
     return opts.canViewIncidents && opts.canEditIncidents
   }
   if (opts.canViewIncidents && opts.canEditIncidents) return true

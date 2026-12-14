@@ -1,7 +1,7 @@
 'use client'
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { FileText, Mail, RotateCcw, Save, X } from 'lucide-react'
+import { FileText, Mail, RotateCcw, Save, Trash2, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
@@ -17,6 +17,7 @@ import {
 import { toast } from '@/components/ui/use-toast'
 import {
   buildIncidentsMeetingMinutesHtml,
+  buildMeetingPeriodLabel,
   type MeetingMinutesFilters,
 } from '@/lib/incidentsMeetingMinutes'
 import {
@@ -45,6 +46,8 @@ type Props = {
   onSessionStatusChange?: (status: 'draft' | 'finalized' | null) => void
   sessionId?: string | null
   initialSession?: IncidentMeetingSession | null
+  canDelete?: boolean
+  onDeleted?: (sessionId: string) => void
 }
 
 function normalizeActionStatusLabel(raw?: string | null) {
@@ -113,6 +116,8 @@ export default function MeetingMinutesDialog({
   onSessionStatusChange,
   sessionId,
   initialSession,
+  canDelete = false,
+  onDeleted,
 }: Props) {
   const notesRef = useRef<HTMLTextAreaElement>(null)
   const [session, setSession] = useState<IncidentMeetingSession | null>(null)
@@ -126,6 +131,7 @@ export default function MeetingMinutesDialog({
   const [loadingIncidents, setLoadingIncidents] = useState(false)
   const [saving, setSaving] = useState(false)
   const [sending, setSending] = useState(false)
+  const [deleting, setDeleting] = useState(false)
   const [closureTab, setClosureTab] = useState('assistencia')
   const [phase, setPhase] = useState<'meeting' | 'closure'>('meeting')
   const historyMode = Boolean(sessionId)
@@ -144,6 +150,7 @@ export default function MeetingMinutesDialog({
     }),
     [defaultFilters, filters]
   )
+  const meetingPeriodLabel = buildMeetingPeriodLabel(filtersWithDefaults())
   const loadMeetingAttendees = useCallback(async () => {
     const res = await fetch('/api/incidents/meeting-minutes/attendees', { cache: 'no-store' })
     const json = await res.json().catch(() => ({}))
@@ -350,23 +357,6 @@ export default function MeetingMinutesDialog({
 
   const saveAndReturn = () => void saveDraft({ closeAfter: true })
 
-  const createNewDraftSession = async (): Promise<IncidentMeetingSession> => {
-    const res = await fetch('/api/incidents/meeting-minutes', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        forceNew: true,
-        notes: '',
-        incidentFilters: defaultMeetingIncidentFilters(defaultFilters),
-      }),
-    })
-    const json = await res.json().catch(() => ({}))
-    if (!res.ok || !json.session) {
-      throw new Error(String(json?.error || 'No s ha pogut iniciar una nova acta'))
-    }
-    return json.session as IncidentMeetingSession
-  }
-
   const completeFinalizedActaAndClose = async () => {
     if (saving || sending) return
     setSaving(true)
@@ -399,7 +389,7 @@ export default function MeetingMinutesDialog({
   }
 
   const exitDialog = async () => {
-    if (saving || sending) return
+    if (saving || sending || deleting) return
     if (loadingSession) {
       onOpenChange(false)
       return
@@ -491,27 +481,6 @@ export default function MeetingMinutesDialog({
     }
   }
 
-  const startNewActa = async () => {
-    if (historyMode) return
-    setSaving(true)
-    try {
-      const next = await createNewDraftSession()
-      applySession(next)
-      onSessionStatusChange?.('draft')
-      setPhase('meeting')
-      setNotes('')
-      toast({ title: 'Nova acta iniciada' })
-    } catch (e) {
-      toast({
-        title: 'Error',
-        description: e instanceof Error ? e.message : 'Error inesperat',
-        variant: 'destructive',
-      })
-    } finally {
-      setSaving(false)
-    }
-  }
-
   const handleGenerate = () => {
     const html = buildIncidentsMeetingMinutesHtml({
       incidents,
@@ -568,6 +537,36 @@ export default function MeetingMinutesDialog({
       })
     } finally {
       setSending(false)
+    }
+  }
+
+  const deleteActa = async () => {
+    if (!canDelete || !session?.id || deleting) return
+    const from = String(session.incidentFilters.from || '').trim()
+    const to = String(session.incidentFilters.to || '').trim()
+    const period = from && to ? ` del ${from} al ${to}` : ''
+    if (!window.confirm(`Vols eliminar definitivament l'acta${period}?`)) return
+
+    setDeleting(true)
+    try {
+      const currentSessionId = session.id
+      const res = await fetch(
+        `/api/incidents/meeting-minutes?id=${encodeURIComponent(currentSessionId)}`,
+        { method: 'DELETE' }
+      )
+      const json = await res.json().catch(() => ({}))
+      if (!res.ok) throw new Error(String(json?.error || 'No s\'ha pogut eliminar l\'acta'))
+      onDeleted?.(currentSessionId)
+      toast({ title: 'Acta eliminada' })
+      onOpenChange(false)
+    } catch (error) {
+      toast({
+        title: 'Error eliminant l\'acta',
+        description: error instanceof Error ? error.message : 'Error inesperat',
+        variant: 'destructive',
+      })
+    } finally {
+      setDeleting(false)
     }
   }
 
@@ -790,7 +789,7 @@ export default function MeetingMinutesDialog({
             type="button"
             className="absolute right-4 top-4 rounded-md p-1 text-slate-500 transition hover:bg-slate-100 hover:text-slate-800 disabled:opacity-50"
             onClick={() => void exitDialog()}
-            disabled={saving || sending}
+            disabled={saving || sending || deleting}
             aria-label="Sortir al tauler"
             title="Sortir al tauler (desa l acta)"
           >
@@ -799,7 +798,7 @@ export default function MeetingMinutesDialog({
           <div className="flex flex-wrap items-center gap-2">
             <DialogTitle className={cn('flex items-center gap-2', typography('cardTitle'))}>
               <FileText className="h-5 w-5 shrink-0 text-slate-600" aria-hidden />
-              {showClosure ? 'Tancament de reunió' : 'Apunt ràpid'}
+              Acta · {meetingPeriodLabel}
             </DialogTitle>
             {showClosure ? (
               <span className="rounded-full bg-emerald-100 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-800">
@@ -891,19 +890,34 @@ export default function MeetingMinutesDialog({
 
         <DialogFooter className="shrink-0 gap-2 border-t border-slate-100 bg-slate-50/50 px-5 py-4 sm:px-6">
           {!showClosure ? (
-            <div className="flex w-full flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-              <Button
-                type="button"
-                variant="outline"
-                disabled={saving}
-                onClick={() => void finalizeMeeting()}
-              >
-                Finalitzar reunió
-              </Button>
-              <Button type="button" disabled={saving} onClick={saveAndReturn}>
-                <Save className="mr-2 h-4 w-4" />
-                {saving ? 'Desant…' : 'Desar i tornar'}
-              </Button>
+            <div className="flex w-full flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+              <div>
+                {canDelete && session?.id ? (
+                  <Button
+                    type="button"
+                    variant="destructive"
+                    disabled={saving || deleting}
+                    onClick={() => void deleteActa()}
+                  >
+                    <Trash2 className="mr-2 h-4 w-4" />
+                    {deleting ? 'Eliminant…' : 'Eliminar acta'}
+                  </Button>
+                ) : null}
+              </div>
+              <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+                <Button
+                  type="button"
+                  variant="outline"
+                  disabled={saving || deleting}
+                  onClick={() => void finalizeMeeting()}
+                >
+                  Finalitzar reunió
+                </Button>
+                <Button type="button" disabled={saving || deleting} onClick={saveAndReturn}>
+                  <Save className="mr-2 h-4 w-4" />
+                  {saving ? 'Desant…' : 'Desar i tornar'}
+                </Button>
+              </div>
             </div>
           ) : (
             <div className="flex w-full flex-col gap-2 sm:flex-row sm:flex-wrap sm:justify-between">
@@ -911,30 +925,36 @@ export default function MeetingMinutesDialog({
                 <Button
                   type="button"
                   variant="outline"
-                  disabled={saving || sending}
+                  disabled={saving || sending || deleting}
                   onClick={() => void exitDialog()}
                 >
                   {historyMode ? 'Tancar' : 'Sortir al tauler'}
                 </Button>
-                {!historyMode ? (
-                  <Button type="button" variant="ghost" disabled={saving} onClick={() => void startNewActa()}>
-                    Nova acta
+                {canDelete && session?.id ? (
+                  <Button
+                    type="button"
+                    variant="destructive"
+                    disabled={saving || sending || deleting}
+                    onClick={() => void deleteActa()}
+                  >
+                    <Trash2 className="mr-2 h-4 w-4" />
+                    {deleting ? 'Eliminant…' : 'Eliminar acta'}
                   </Button>
                 ) : null}
-                <Button type="button" variant="outline" disabled={saving} onClick={() => void reopenActa()}>
+                <Button type="button" variant="outline" disabled={saving || deleting} onClick={() => void reopenActa()}>
                   <RotateCcw className="mr-2 h-4 w-4" />
                   Reobrir reunió
                 </Button>
               </div>
               <div className="flex flex-wrap gap-2 sm:justify-end">
-                <Button type="button" variant="outline" disabled={saving} onClick={() => void saveDraft()}>
+                <Button type="button" variant="outline" disabled={saving || deleting} onClick={() => void saveDraft()}>
                   <Save className="mr-2 h-4 w-4" />
                   {saving ? 'Desant…' : 'Desar'}
                 </Button>
-                <Button type="button" variant="outline" onClick={handleGenerate}>
+                <Button type="button" variant="outline" disabled={deleting} onClick={handleGenerate}>
                   Vista prèvia / PDF
                 </Button>
-                <Button type="button" disabled={sending || saving} onClick={() => void sendByEmail()}>
+                <Button type="button" disabled={sending || saving || deleting} onClick={() => void sendByEmail()}>
                   <Mail className="mr-2 h-4 w-4" />
                   {sending ? 'Enviant…' : 'Enviar per correu'}
                 </Button>
