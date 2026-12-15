@@ -3,11 +3,13 @@
 
 import React from 'react'
 import { MapPin, Users, Tag, Info, MessageCircle } from 'lucide-react'
+import JamoneroIcon from '@/components/shared/JamoneroIcon'
 
 type WorkerLite = {
   id?: string
   name?: string
   role?: 'responsable' | 'conductor' | 'treballador' | null
+  isJamonero?: boolean
   startTime?: string
   endTime?: string
   meetingPoint?: string
@@ -30,6 +32,7 @@ export type TornCardItem = {
   meetingPoint?: string
   department?: string
   workerRole?: 'responsable' | 'conductor' | 'treballador' | null
+  workerIsJamonero?: boolean
   workerName?: string
   workerPlate?: string
   __rawWorkers?: WorkerLite[]
@@ -206,6 +209,9 @@ export default function TornCard({ item, onClick, onEventClick, onAvisosClick, o
     item.workerRole ||
     item.__rawWorkers?.find(w => w.name === item.workerName)?.role ||
     null
+  const effectiveIsJamonero =
+    item.workerIsJamonero === true ||
+    item.__rawWorkers?.find((w) => w.name === item.workerName)?.isJamonero === true
 
   return (
     <article
@@ -215,6 +221,7 @@ export default function TornCard({ item, onClick, onEventClick, onAvisosClick, o
       <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between mb-2">
         <div className="flex flex-wrap gap-1.5 items-center min-w-0">
           {effectiveRole && <RolePill role={effectiveRole} />}
+          {effectiveIsJamonero && <JamoneroIcon />}
           <LnBadge ln={ln} />
           <PhasePill label={item.phaseLabel} />
           <VestimentPill label={item.vestimentModel} />

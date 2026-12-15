@@ -4,6 +4,7 @@
 import React from 'react'
 import { MapPin, Tag, Info, MessageCircle } from 'lucide-react'
 import { TornCardItem } from './TornCard'
+import JamoneroIcon from '@/components/shared/JamoneroIcon'
 
 /* Helpers */
 function shortLocation(s?: string) {
@@ -172,6 +173,7 @@ export default function TornCardWorker({
       <div className="mb-3 flex flex-wrap items-start justify-between gap-2">
         <div className="flex flex-wrap gap-1.5 items-center min-w-0">
           <RolePill role={item.workerRole} />
+          {item.workerIsJamonero && <JamoneroIcon />}
           <LnBadge ln={ln} />
           <PhasePill label={item.phaseLabel} />
           {shouldShowDayNote(item.dayNote, item.phaseLabel) && <NotePill note={item.dayNote} />}

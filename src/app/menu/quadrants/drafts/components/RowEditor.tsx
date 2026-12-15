@@ -352,7 +352,7 @@ function EditorFields({
               {canSelectResponsible && <option value="responsable">Responsable</option>}
               {canSelectConductor && <option value="conductor">Conductor</option>}
               <option value="treballador">Treballador</option>
-              <option value="jamonero">Jamonero</option>
+              <option value="jamonero">🐷 Jamonero</option>
             </select>
           </div>
         )}
@@ -403,7 +403,7 @@ function EditorFields({
             >
               <option value="">
                 {selectedRoleValue === 'jamonero'
-                  ? 'Selecciona jamonero…'
+                  ? 'Selecciona 🐷…'
                   : `Selecciona ${selectedRoleValue}…`}
               </option>
               {list.map((p) => (

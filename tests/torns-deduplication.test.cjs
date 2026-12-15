@@ -97,6 +97,20 @@ test('different phases or schedules remain separate shifts', () => {
   assert.equal(result.length, 3)
 })
 
+test('equivalent shifts preserve the jamonero specialty alongside the primary role', () => {
+  const result = dedupeTorns([
+    base,
+    {
+      ...base,
+      id: 'jamonero-doc',
+      __rawWorkers: [{ ...worker, role: 'treballador', isJamonero: true }],
+    },
+  ])
+
+  assert.equal(result[0].__rawWorkers[0].role, 'conductor')
+  assert.equal(result[0].__rawWorkers[0].isJamonero, true)
+})
+
 test('responsible sees one event card with the full interval and one phase closing', () => {
   const responsible = {
     ...worker,

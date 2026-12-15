@@ -7,6 +7,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog'
+import JamoneroIcon from '@/components/shared/JamoneroIcon'
 
 interface Person {
   id?: string
@@ -66,7 +67,7 @@ function normalizePhoneHref(phone?: string) {
 
 function displayPersonName(person: Person) {
   const name = String(person.name || '').trim()
-  return person.isJamonero ? name.replace(/\s*·\s*Jamonero$/i, '') : name
+  return person.isJamonero ? name.replace(/\s*·\s*(?:Jamonero|🐷)$/iu, '') : name
 }
 
 function sortWorkers(list: Person[]) {
@@ -261,9 +262,7 @@ export default function EventPersonnelModal({
 
                         <div className="flex flex-wrap items-center gap-1.5 pl-7 text-xs sm:shrink-0 sm:justify-end sm:pl-0">
                           {worker.isJamonero ? (
-                            <span className="rounded-full bg-amber-50 px-2 py-0.5 font-semibold text-amber-800 ring-1 ring-amber-200 whitespace-nowrap">
-                              Jamonero
-                            </span>
+                            <JamoneroIcon />
                           ) : null}
                           {worker.role === 'conductor' && worker.plate ? (
                             <span className="rounded-full bg-blue-50 px-2 py-0.5 font-medium text-blue-700 whitespace-nowrap">

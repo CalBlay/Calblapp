@@ -13,6 +13,7 @@ import DraftManualToolbar from './DraftManualToolbar'
 import DraftsTableDesktop from './DraftsTableDesktop'
 import DraftsTableMobile from './DraftsTableMobile'
 import RowEditor from './RowEditor'
+import JamoneroIcon from '@/components/shared/JamoneroIcon'
 
 import type { Role } from './types'
 import type { DraftInput, Row } from './types'
@@ -558,9 +559,7 @@ export default function DraftsTable({
     const { roles, primary } = getMergedPresentation(item)
     const isExpanded = expandedMerged.has(item.key)
     const jamoneroBadge = primary.isJamonero ? (
-      <span className="inline-flex items-center rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-amber-800">
-        Jamonero
-      </span>
+      <JamoneroIcon />
     ) : null
 
     return (
@@ -616,9 +615,7 @@ export default function DraftsTable({
     const { roles, primary } = getMergedPresentation(item)
     const isExpanded = expandedMerged.has(item.key)
     const jamoneroBadge = primary.isJamonero ? (
-      <span className="inline-flex items-center rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-amber-800">
-        Jamonero
-      </span>
+      <JamoneroIcon />
     ) : null
 
     return (

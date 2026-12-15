@@ -43,6 +43,7 @@ function mergeGroup(arr: TornCardItem[]): TornCardItem {
     id?: string
     name: string
     role: 'responsable' | 'conductor' | 'treballador'
+    isJamonero?: boolean
     startTime?: string
     endTime?: string
     meetingPoint?: string
@@ -58,6 +59,7 @@ function mergeGroup(arr: TornCardItem[]): TornCardItem {
           id?: string
           name?: string
           role?: 'responsable' | 'conductor' | 'treballador' | null
+          isJamonero?: boolean
           startTime?: string
           endTime?: string
           meetingPoint?: string
@@ -76,6 +78,7 @@ function mergeGroup(arr: TornCardItem[]): TornCardItem {
       id: w.id,
       name: w.name || '',
       role: roleNorm,
+      isJamonero: w.isJamonero === true,
       startTime: w.startTime,
       endTime: w.endTime,
       meetingPoint: w.meetingPoint,
@@ -91,9 +94,19 @@ function mergeGroup(arr: TornCardItem[]): TornCardItem {
       const takeNewRole = priority[nw.role] > priority[existing.role]
       const keepPlate = existing.plate || nw.plate
       if (takeNewRole) {
-        byKey.set(key, { ...nw, plate: keepPlate })
+        byKey.set(key, {
+          ...nw,
+          plate: keepPlate,
+          isJamonero: existing.isJamonero === true || nw.isJamonero === true,
+        })
       } else if (!existing.plate && nw.plate) {
-        byKey.set(key, { ...existing, plate: nw.plate })
+        byKey.set(key, {
+          ...existing,
+          plate: nw.plate,
+          isJamonero: existing.isJamonero === true || nw.isJamonero === true,
+        })
+      } else if (nw.isJamonero && !existing.isJamonero) {
+        byKey.set(key, { ...existing, isJamonero: true })
       }
     }
   }
@@ -157,6 +170,7 @@ function mergeGroup(arr: TornCardItem[]): TornCardItem {
     vestimentModel,
     workerName: primaryWorker?.name,
     workerRole: primaryWorker?.role ?? null,
+    workerIsJamonero: primaryWorker?.isJamonero === true,
     __rawWorkers: workers,
   }
 }

@@ -22,6 +22,7 @@ import {
   normalizeAssignPersonKey,
 } from '@/lib/manualAssignModel'
 import { formatPersonnelWorkloadLabel } from '@/components/quadrants/PersonnelWorkloadIndicator'
+import JamoneroIcon from '@/components/shared/JamoneroIcon'
 
 type Vehicle = {
   id: string
@@ -184,9 +185,7 @@ export default function ManualAssignRow({
       <div className="flex min-w-0 flex-1 items-center gap-2">
         <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-slate-100">
           {row.role === 'treballador' && row.isJamonero ? (
-            <span className="text-sm" title="Jamonero">
-              🐷
-            </span>
+            <JamoneroIcon className="h-8 w-8 border-0 bg-transparent" />
           ) : (
             roleIconMap[row.role]
           )}
@@ -202,7 +201,7 @@ export default function ManualAssignRow({
           <option value="responsable">Responsable</option>
           <option value="conductor">Conductor</option>
           <option value="treballador">Treballador</option>
-          {config.isServeis ? <option value="jamonero">Jamonero</option> : null}
+          {config.isServeis ? <option value="jamonero">🐷 Jamonero</option> : null}
         </select>
 
         <select

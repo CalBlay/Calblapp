@@ -28,8 +28,8 @@ export function labelJamoneroPersonnel<T extends EventPersonnelDisplay>(people: 
   return people.map((person) => {
     if (person.isJamonero !== true) return person
     const name = String(person.name || '').trim()
-    if (!name || /(?:^|\s)[·-]?\s*jamonero$/i.test(name)) return person
-    return { ...person, name: `${name} · Jamonero` }
+    if (!name || /(?:^|\s)(?:[·-]?\s*jamonero|🐷)$/iu.test(name)) return person
+    return { ...person, name: `${name} · 🐷` }
   })
 }
 

@@ -21,6 +21,7 @@ import {
   isPersonReservedForRoleLine,
   normalizeRoleLinePersonKey,
 } from '../lib/quadrantPayloadShared'
+import JamoneroIcon from '@/components/shared/JamoneroIcon'
 
 type PersonOption = {
   id: string
@@ -57,7 +58,7 @@ const roleIcon: Record<ServeiRoleKey, React.ReactNode> = {
   responsable: <GraduationCap className="h-4 w-4 text-blue-700" aria-hidden />,
   conductor: <Truck className="h-4 w-4 text-orange-500" aria-hidden />,
   treballador: <User className="h-4 w-4 text-green-600" aria-hidden />,
-  jamonero: <span className="text-sm" aria-hidden>🐷</span>,
+  jamonero: <JamoneroIcon className="h-4 w-4 border-0 bg-transparent" />,
 }
 
 const formatPersonLabel = (person: PersonOption, inCrew = false) => {
@@ -248,7 +249,7 @@ export default function ServiceGroupRoleLineRow({
             {allowedRoles.includes('treballador') ? (
               <option value="treballador">Treballador</option>
             ) : null}
-            {allowedRoles.includes('jamonero') ? <option value="jamonero">Jamonero</option> : null}
+            {allowedRoles.includes('jamonero') ? <option value="jamonero">🐷 Jamonero</option> : null}
           </select>
         </div>
       )}

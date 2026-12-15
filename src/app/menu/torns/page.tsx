@@ -38,7 +38,7 @@ import { format, startOfWeek, endOfWeek } from 'date-fns'
 import { useSearchParams, useRouter } from 'next/navigation'
 import TornNotificationsBell from '@/components/torns/TornNotificationsBell'
 
-type ApiWorker = { id?: string; name?: string }
+type ApiWorker = { id?: string; name?: string; isJamonero?: boolean }
 type TornsRoleType = 'all' | 'treballador' | 'responsable' | 'conductor'
 type TornsFiltersState = Omit<SmartFiltersChange, 'roleType'> & {
   roleType?: TornsRoleType
@@ -57,6 +57,7 @@ type ApiTorn = {
   meetingPoint?: string
   department?: string
   workerRole?: 'responsable' | 'conductor' | 'treballador' | null
+  workerIsJamonero?: boolean
   workerName?: string
   workerPlate?: string
   vestimentModel?: string

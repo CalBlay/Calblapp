@@ -7,6 +7,7 @@ export interface NormalizedWorker {
   id?: string
   name: string
   role: NormalizedRole
+  isJamonero?: boolean
   startDate?: string
   endDate?: string
   startTime: string
@@ -27,6 +28,7 @@ export type TornWorkerInput = {
   nom?: unknown
   displayName?: unknown
   role?: unknown
+  isJamonero?: unknown
   startDate?: unknown
   endDate?: unknown
   serviceDate?: unknown
@@ -82,6 +84,8 @@ export function normalizeTornWorker(w?: TornWorkerInput | null): NormalizedWorke
   const name = String(w?.name ?? w?.nom ?? w?.displayName ?? '').trim()
 
   const role = normalizeRole(w?.role != null && w.role !== '' ? String(w.role) : undefined)
+  const isJamonero =
+    norm(w?.role != null ? String(w.role) : '') === 'jamonero' || w?.isJamonero === true
 
   const startDate = String(w?.startDate ?? w?.serviceDate ?? '').trim()
   const endDate = String(w?.endDate ?? startDate).trim()
@@ -106,6 +110,7 @@ export function normalizeTornWorker(w?: TornWorkerInput | null): NormalizedWorke
     id: id ? String(id) : undefined,
     name: String(name),
     role,
+    isJamonero,
     startDate: startDate || undefined,
     endDate: endDate || startDate || undefined,
     startTime,

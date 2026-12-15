@@ -7,11 +7,13 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog'
+import JamoneroIcon from '@/components/shared/JamoneroIcon'
 /** ───────────────────────── Types ───────────────────────── */
 export interface Worker {
   id?: string
   name?: string
   role?: string
+  isJamonero?: boolean
   startTime?: string
   endTime?: string
   meetingPoint?: string
@@ -129,6 +131,9 @@ const grouped = groupByDepartment(workers)
                             {icon}
                           </span>
                           <span className="font-medium break-words min-w-0">{w.name || '—'}</span>
+                          {w.isJamonero && (
+                            <JamoneroIcon />
+                          )}
                           {plate && (
                             <span className="text-[10px] px-2 py-0.5 rounded-full bg-blue-50 text-blue-700 border border-blue-200 shrink-0">
                               {plate}

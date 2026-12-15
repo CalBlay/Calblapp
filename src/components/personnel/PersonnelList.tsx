@@ -16,11 +16,11 @@ import {
   UserPlus,
   Clock,
   CheckCircle2,
-  XCircle,
-  UtensilsCrossed
+  XCircle
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { useUiPermissions } from '@/hooks/useUiPermissions'
+import JamoneroIcon from '@/components/shared/JamoneroIcon'
 
 /* 🎨 Icones de rol */
 const roleIcon: Record<string, React.ReactNode> = {
@@ -210,10 +210,7 @@ export default function PersonnelList({ personnel, mutate, onEdit }: Props) {
               )}
 
               {p.isJamonero && (
-                <Badge className="gap-1 border-amber-200 bg-amber-50 text-amber-800 hover:bg-amber-50">
-                  <UtensilsCrossed size={12} />
-                  Tallador de pernil
-                </Badge>
+                <JamoneroIcon />
               )}
             </div>
 

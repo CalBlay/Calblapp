@@ -21,6 +21,17 @@ test('turn worker normalization preserves the effective role-line date', () => {
   assert.equal(worker.endDate, '2026-11-16')
 })
 
+test('jamonero remains a worker role with an additional specialty flag', () => {
+  const worker = normalizeTornWorker({
+    id: 'worker-1',
+    name: 'Persona Assignada',
+    role: 'jamonero',
+  })
+
+  assert.equal(worker.role, 'treballador')
+  assert.equal(worker.isJamonero, true)
+})
+
 test('service turns are grouped by the role-line date instead of the event header date', () => {
   const worker = normalizeTornWorker({
     id: 'worker-1',

@@ -63,6 +63,7 @@ type ApiTorn = {
   workerId?: string
   workerName?: string
   workerRole?: 'responsable' | 'conductor' | 'treballador' | null
+  workerIsJamonero?: boolean
   workerPlate?: string
   startTime?: string
   endTime?: string
@@ -104,6 +105,7 @@ type WorkerExpanded = Torn & {
   workerId?: string
   workerName?: string
   workerRole?: string | null
+  workerIsJamonero?: boolean
   workerPlate?: string
   startTime?: string
   endTime?: string
@@ -252,6 +254,7 @@ export async function GET(req: NextRequest) {
             workerId: w.id || w.key,
             workerName: w.name,
             workerRole: w.role,
+            workerIsJamonero: w.isJamonero === true,
             workerPlate: w.plate,
             startTime: w.startTime,
             endTime: w.endTime,
@@ -313,6 +316,7 @@ export async function GET(req: NextRequest) {
       workerId: t.workerId,
       workerName: t.workerName,
       workerRole: t.workerRole as ApiTorn['workerRole'],
+      workerIsJamonero: t.workerIsJamonero === true,
       workerPlate: t.workerPlate,
       startTime: t.startTime,
       endTime: t.endTime,

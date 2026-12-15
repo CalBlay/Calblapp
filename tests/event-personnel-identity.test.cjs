@@ -82,15 +82,15 @@ test('jamonero assignment is also visible in the response name for legacy client
     { id: 'worker-1', name: 'Persona Assignada', isJamonero: true },
   ])
 
-  assert.equal(person.name, 'Persona Assignada · Jamonero')
+  assert.equal(person.name, 'Persona Assignada · 🐷')
 })
 
 test('jamonero response label is idempotent', () => {
   const [person] = labelJamoneroPersonnel([
-    { id: 'worker-1', name: 'Persona Assignada · Jamonero', isJamonero: true },
+    { id: 'worker-1', name: 'Persona Assignada · 🐷', isJamonero: true },
   ])
 
-  assert.equal(person.name, 'Persona Assignada · Jamonero')
+  assert.equal(person.name, 'Persona Assignada · 🐷')
 })
 
 test('labels every ETT slot with its department sequence and provider', () => {

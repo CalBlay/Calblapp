@@ -9,6 +9,7 @@ import { normalizeTransportType } from '@/lib/transportTypes'
 import { getExternalWorkerBaseLabel } from '@/lib/quadrantExternalWorkers'
 import { useUiPermissions } from '@/hooks/useUiPermissions'
 import { PERM } from '@/lib/permissionKeys'
+import JamoneroIcon from '@/components/shared/JamoneroIcon'
 
 const roleIcon: Record<'responsable'|'conductor'|'treballador', React.ReactNode> = {
   responsable: <GraduationCap className="text-blue-700" size={20} />,
@@ -70,9 +71,7 @@ export default function DraftRow({
       roleIcon[row.role]
     )
   const jamoneroBadge = row.isJamonero ? (
-    <span className="inline-flex items-center rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-amber-800">
-      Jamonero
-    </span>
+    <JamoneroIcon />
   ) : null
 
   return (

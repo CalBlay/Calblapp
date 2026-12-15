@@ -26,6 +26,7 @@ export type Torn = {
   // Camps que omplim quan filtrem per treballador
   workerName?: string
   workerRole?: string | null
+  workerIsJamonero?: boolean
   vestimentModel?: string
 }
 
@@ -52,6 +53,7 @@ export interface RawWorker {
   vehiclePlate?: string
   vehicleType?: string
   groupId?: string
+  isJamonero?: boolean
 }
 
 // ───────────────── Helpers bàsics ─────────────────
@@ -180,6 +182,7 @@ function mergeTornWorkers(
       startTime: existing.startTime || worker.startTime,
       endTime: existing.endTime || worker.endTime,
       meetingPoint: existing.meetingPoint || worker.meetingPoint,
+      isJamonero: existing.isJamonero === true || worker.isJamonero === true,
     })
   }
 
@@ -723,6 +726,7 @@ export async function fetchAllTorns(
           if (matchWorker) {
             t.workerName = matchWorker.name
             t.workerRole = matchWorker.role
+            t.workerIsJamonero = matchWorker.isJamonero === true
             t.startTime = matchWorker.startTime || t.startTime
             t.endTime = matchWorker.endTime || t.endTime
             t.meetingPoint = matchWorker.meetingPoint || t.meetingPoint
