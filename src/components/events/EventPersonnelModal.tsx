@@ -64,6 +64,11 @@ function normalizePhoneHref(phone?: string) {
   return normalized ? `tel:${normalized}` : null
 }
 
+function displayPersonName(person: Person) {
+  const name = String(person.name || '').trim()
+  return person.isJamonero ? name.replace(/\s*·\s*Jamonero$/i, '') : name
+}
+
 function sortWorkers(list: Person[]) {
   const priority = { responsable: 3, conductor: 2, treballador: 1 }
   return [...list].sort((a, b) => {
@@ -250,7 +255,7 @@ export default function EventPersonnelModal({
                             {roleIcon(worker.role)}
                           </span>
                           <span className="text-sm font-semibold text-slate-900 sm:truncate">
-                            {worker.name || '-'}
+                            {displayPersonName(worker) || '-'}
                           </span>
                         </div>
 

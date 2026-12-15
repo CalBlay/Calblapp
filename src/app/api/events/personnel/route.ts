@@ -9,6 +9,7 @@ import { isUiPermissionGranted } from '@/lib/server/permissions'
 import {
   closingPersonnelIdentityKey,
   labelEttPersonnel,
+  labelJamoneroPersonnel,
   mergeResponsiblePersonnelSchedules,
 } from '@/lib/eventPersonnelIdentity'
 import { collectQuadrantLinePersonnel } from '@/lib/quadrantLinePersonnel'
@@ -450,9 +451,9 @@ export async function GET(req: NextRequest) {
       })
     })
 
-    const withPhones = labelEttPersonnel(
+    const withPhones = labelJamoneroPersonnel(labelEttPersonnel(
       dedup.map((p) => ({ ...p, phone: phoneMap.get(p.name) }))
-    )
+    ))
 
     /* ────────────────────────────────────────────────
        6) RETORN FINAL

@@ -2,6 +2,7 @@ const test = require('node:test')
 const assert = require('node:assert/strict')
 
 const {
+  labelJamoneroPersonnel,
   closingPersonnelIdentityKey,
   eventPersonnelIdentityKey,
   labelEttPersonnel,
@@ -74,6 +75,22 @@ test('merged responsible keeps one global planned interval', () => {
   assert.equal(merged.time, '09:30')
   assert.equal(merged.plannedStartTime, '09:30')
   assert.equal(merged.endTime, '17:30')
+})
+
+test('jamonero assignment is also visible in the response name for legacy clients', () => {
+  const [person] = labelJamoneroPersonnel([
+    { id: 'worker-1', name: 'Persona Assignada', isJamonero: true },
+  ])
+
+  assert.equal(person.name, 'Persona Assignada · Jamonero')
+})
+
+test('jamonero response label is idempotent', () => {
+  const [person] = labelJamoneroPersonnel([
+    { id: 'worker-1', name: 'Persona Assignada · Jamonero', isJamonero: true },
+  ])
+
+  assert.equal(person.name, 'Persona Assignada · Jamonero')
 })
 
 test('labels every ETT slot with its department sequence and provider', () => {

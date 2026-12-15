@@ -17,6 +17,20 @@ export type EventPersonnelDisplay = EventPersonnelIdentity & {
   externalType?: string
   isExternal?: boolean
   ettProviderName?: string
+  isJamonero?: boolean
+}
+
+/**
+ * Fa visible l'assignacio de jamonero fins i tot en clients antics que nomes
+ * consumeixen `name` i descarten els camps nous de la resposta.
+ */
+export function labelJamoneroPersonnel<T extends EventPersonnelDisplay>(people: T[]): T[] {
+  return people.map((person) => {
+    if (person.isJamonero !== true) return person
+    const name = String(person.name || '').trim()
+    if (!name || /(?:^|\s)[·-]?\s*jamonero$/i.test(name)) return person
+    return { ...person, name: `${name} · Jamonero` }
+  })
 }
 
 /**
