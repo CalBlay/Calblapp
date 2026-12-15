@@ -485,6 +485,21 @@ const KNOWN_DEPARTMENTS = ['logistica', 'serveis', 'cuina']
 const ASSIGNMENT_COLLECTION = 'transportAssignmentsV2'
 const ACTIVE_ASSIGNMENT_STATUSES = new Set(['pending', 'confirmed', 'addedToTorns'])
 
+/**
+ * Resol una assignacio amb l'identificador estable de l'usuari. El nom nomes
+ * s'utilitza com a compatibilitat per a quadrants antics que encara no tenen ID.
+ */
+export function matchesTornWorkerIdentity(
+  worker: Pick<NormalizedWorker, 'id' | 'name'>,
+  identity: { id?: string | null; name?: string | null }
+): boolean {
+  const workerId = String(worker.id || '').trim()
+  const identityId = String(identity.id || '').trim()
+
+  if (workerId && identityId) return workerId === identityId
+  return Boolean(norm(worker.name) && norm(worker.name) === norm(identity.name))
+}
+
 function dayKeyRange(startISO: string, endISO: string): string[] {
   const out: string[] = []
   const start = new Date(`${startISO}T00:00:00`)
@@ -679,7 +694,8 @@ export async function fetchAllTorns(
   endISO: string,
   role: 'Admin' | 'Direcció' | 'Cap Departament' | 'Treballador',
   department?: string | null,
-  workerName?: string
+  workerName?: string,
+  workerId?: string
 ): Promise<Torn[]> {
   const dep = department ? norm(department) : null
   console.log('[fetchAllTorns] range', { startISO, endISO, role, department })
@@ -701,8 +717,8 @@ export async function fetchAllTorns(
         ])
         const assignedTorns = dedupeTorns(out).filter((t) => {
           if (!Array.isArray(t.__rawWorkers)) return false
-          const matchWorker = t.__rawWorkers.find(
-            (w) => norm(w.name) === norm(workerName)
+          const matchWorker = t.__rawWorkers.find((w) =>
+            matchesTornWorkerIdentity(w, { id: workerId, name: workerName })
           )
           if (matchWorker) {
             t.workerName = matchWorker.name

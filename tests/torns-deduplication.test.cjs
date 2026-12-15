@@ -1,7 +1,11 @@
 const assert = require('node:assert/strict')
 const { test } = require('node:test')
 
-const { consolidateResponsibleTorns, dedupeTorns } = require('../src/services/tornsService')
+const {
+  consolidateResponsibleTorns,
+  dedupeTorns,
+  matchesTornWorkerIdentity,
+} = require('../src/services/tornsService')
 
 const worker = {
   key: 'worker-1',
@@ -132,4 +136,34 @@ test('responsible sees one event card with the full interval and one phase closi
   assert.equal(result[0].startTime, '09:30')
   assert.equal(result[0].endTime, '17:30')
   assert.equal(result[0].quadrantId, null)
+})
+
+test('worker shifts match the stable user ID even when account and personnel names differ', () => {
+  assert.equal(
+    matchesTornWorkerIdentity(
+      { id: 'luz-del-alba-wz6c', name: 'Luz Belliard' },
+      { id: 'luz-del-alba-wz6c', name: 'Luz Del Alba' }
+    ),
+    true
+  )
+})
+
+test('worker shifts do not match a different ID just because the name is the same', () => {
+  assert.equal(
+    matchesTornWorkerIdentity(
+      { id: 'worker-a', name: 'Nom Compartit' },
+      { id: 'worker-b', name: 'Nom Compartit' }
+    ),
+    false
+  )
+})
+
+test('legacy shifts without worker ID still fall back to the normalized name', () => {
+  assert.equal(
+    matchesTornWorkerIdentity(
+      { name: 'Luz Belliard' },
+      { id: 'luz-del-alba-wz6c', name: 'luz bélliard' }
+    ),
+    true
+  )
 })

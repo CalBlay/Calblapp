@@ -34,10 +34,12 @@ function ensureOrdered(a: string, b: string): [string, string] {
 const TORNS_CAP_DEPARTMENTS = new Set(['logistica', 'cuina', 'serveis'])
 
 type TokenLike = {
+  sub?: string
   role?: string
   department?: string
   name?: string
   user?: {
+    id?: string
     role?: string
     department?: string
     name?: string
@@ -152,6 +154,7 @@ export async function GET(req: NextRequest) {
     }
 
     const userName = String(token?.name || token?.user?.name || '')
+    const userId = String(token?.sub || token?.user?.id || '')
 
     // ─────────────────────────────────────────────
     // 2. Rangs de dates
@@ -194,7 +197,8 @@ export async function GET(req: NextRequest) {
       role === 'Admin' || role === 'Direcció'
         ? (department || undefined)
         : sessionDept || undefined,
-      role === 'Treballador' ? userName : undefined
+      role === 'Treballador' ? userName : undefined,
+      role === 'Treballador' ? userId : undefined
     )
 
     // ─────────────────────────────────────────────
