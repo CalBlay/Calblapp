@@ -25,4 +25,5 @@ test('uses preparation date instead of event date once it is planned', () => {
 
 test('falls back to the event date when preparation date is malformed', () => {
   assert.equal(getPreparationPlanningDate('11/10/2026', '2026-10-13'), '2026-10-13')
+  assert.equal(getPreparationPlanningDate('0026-10-11', '2026-10-13'), '2026-10-13')
 })

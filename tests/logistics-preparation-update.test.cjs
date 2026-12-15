@@ -34,6 +34,10 @@ test('logistics preparation update permits single-field updates', () => {
 })
 
 test('logistics preparation update rejects malformed or empty payloads', () => {
+  assert.deepEqual(buildPreparationUpdateFields({ preparacioData: '0026-12-14' }), {
+    ok: false,
+    error: 'PreparacioData invalida',
+  })
   assert.deepEqual(buildPreparationUpdateFields({}), {
     ok: false,
     error: 'No fields to update',

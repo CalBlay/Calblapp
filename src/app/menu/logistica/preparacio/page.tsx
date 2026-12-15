@@ -646,7 +646,7 @@ export default function LogisticsPage() {
         const nextUbicacio = rowEdit.Ubicacio ?? original.Ubicacio ?? ''
         const nextDataInici = rowEdit.DataInici ?? original.DataInici ?? ''
 
-        if (nextPreparacioData && !/^\d{4}-\d{2}-\d{2}$/.test(nextPreparacioData)) {
+        if (nextPreparacioData && !/^20\d{2}-\d{2}-\d{2}$/.test(nextPreparacioData)) {
           alert(`La data de preparació de l'esdeveniment ${original.NomEvent || id} no és vàlida.`)
           setUpdating(false)
           return

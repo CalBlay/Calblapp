@@ -1,4 +1,4 @@
-const ISO_DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/
+const ISO_DATE_PATTERN = /^20\d{2}-\d{2}-\d{2}$/
 
 export function getPreparationPlanningDate(
   preparationDate: string | null | undefined,

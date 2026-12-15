@@ -6,7 +6,7 @@ import { canEditUiPath } from '@/lib/server/permissions'
 import { buildPreparationDayId } from '@/lib/logistics/preparationDays'
 
 export const runtime = 'nodejs'
-const isIsoDate = (value?: string | null) => /^\d{4}-\d{2}-\d{2}$/.test(String(value ?? '').trim())
+const isIsoDate = (value?: string | null) => /^20\d{2}-\d{2}-\d{2}$/.test(String(value ?? '').trim())
 const isTime = (value?: string | null) => /^([01]\d|2[0-3]):[0-5]\d$/.test(String(value ?? '').trim())
 
 type UpdateItem = {
