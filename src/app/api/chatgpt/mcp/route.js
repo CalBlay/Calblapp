@@ -29,7 +29,7 @@ export async function POST(req) {
     if (!accepts(await res.json(),cfg,Date.now()/1000)) return challenge()
     db = (await import('@/services/db')).firestore
     const user = await db.collection('users').doc(cfg.uid).get()
-    if (!adminAllowed(user.data(),cfg.email)) return deny(403)
+    if (!adminAllowed(user.data(),cfg.email,cfg.uid,user.id)) return deny(403)
   } catch { return deny(503) }
   if (req.headers.get('content-type')?.split(';')[0].trim() !== 'application/json') return deny(415)
   let rpc
