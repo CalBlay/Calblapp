@@ -84,6 +84,33 @@ test('legacy quadrants still fall back to person and header hours', () => {
   assert.equal(person.endTime, '16:00')
 })
 
+test('jamonero role lines preserve the specialty for event personnel', () => {
+  const [person] = collectQuadrantLinePersonnel({
+    startDate: '2026-12-20',
+    treballadors: [{ id: 'jam-1', name: 'Joan' }],
+    groups: [
+      {
+        id: 'servei-1',
+        roleLines: [
+          { personId: 'jam-1', personName: 'Joan', role: 'jamonero' },
+        ],
+      },
+    ],
+  })
+
+  assert.equal(person.role, 'treballador')
+  assert.equal(person.isJamonero, true)
+})
+
+test('legacy worker isJamonero flag is preserved for event personnel', () => {
+  const [person] = collectQuadrantLinePersonnel({
+    startDate: '2026-12-20',
+    treballadors: [{ id: 'jam-1', name: 'Joan', isJamonero: true }],
+  })
+
+  assert.equal(person.isJamonero, true)
+})
+
 test('arrival time follows person, group and quadrant precedence', () => {
   const rows = collectQuadrantLinePersonnel({
     startDate: '2026-11-10',

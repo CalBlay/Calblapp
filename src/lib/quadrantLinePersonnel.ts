@@ -4,6 +4,7 @@ export type QuadrantScheduledPerson = Record<string, unknown> & {
   id?: string
   name: string
   role: QuadrantPersonnelRole
+  isJamonero?: boolean
   startDate: string
   endDate: string
   startTime: string
@@ -247,6 +248,10 @@ function scheduledPerson(params: {
     id: text(line.personId || line.id || base.id || base.personId || base.workerId) || undefined,
     name,
     role: roleOf(line.role, base.role || fallbackRole),
+    isJamonero:
+      norm(line.role) === 'jamonero' ||
+      line.isJamonero === true ||
+      base.isJamonero === true,
     startDate,
     endDate,
     // L'hora real passa a ser l'inici efectiu per a tots els consumidors

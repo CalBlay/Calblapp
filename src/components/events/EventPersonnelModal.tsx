@@ -12,6 +12,7 @@ interface Person {
   id?: string
   name?: string
   role?: 'responsable' | 'conductor' | 'treballador'
+  isJamonero?: boolean
   phone?: string
   department?: string
   meetingPoint?: string
@@ -99,6 +100,7 @@ function dedupeWorkers(workers: Person[]) {
         ...worker,
         phone: worker.phone || existing.phone,
         plate: worker.plate || existing.plate,
+        isJamonero: worker.isJamonero === true || existing.isJamonero === true,
       })
       return
     }
@@ -110,6 +112,7 @@ function dedupeWorkers(workers: Person[]) {
       time: existing.time || worker.time,
       meetingPoint: existing.meetingPoint || worker.meetingPoint,
       department: existing.department || worker.department,
+      isJamonero: existing.isJamonero === true || worker.isJamonero === true,
     })
   })
 
@@ -252,6 +255,11 @@ export default function EventPersonnelModal({
                         </div>
 
                         <div className="flex flex-wrap items-center gap-1.5 pl-7 text-xs sm:shrink-0 sm:justify-end sm:pl-0">
+                          {worker.isJamonero ? (
+                            <span className="rounded-full bg-amber-50 px-2 py-0.5 font-semibold text-amber-800 ring-1 ring-amber-200 whitespace-nowrap">
+                              Jamonero
+                            </span>
+                          ) : null}
                           {worker.role === 'conductor' && worker.plate ? (
                             <span className="rounded-full bg-blue-50 px-2 py-0.5 font-medium text-blue-700 whitespace-nowrap">
                               {worker.plate}

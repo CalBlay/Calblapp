@@ -110,6 +110,7 @@ type PersonnelListEntry = {
   id?: string
   name: string
   role: string
+  isJamonero?: boolean
   department?: string
   meetingPoint?: string
   time?: string
@@ -347,6 +348,7 @@ export async function GET(req: NextRequest) {
           id: person.id,
           name: person.name,
           role: person.role,
+          isJamonero: person.isJamonero === true,
           department: dept,
           meetingPoint: person.meetingPoint,
           time: isKitchenDepartment
