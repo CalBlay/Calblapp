@@ -9,6 +9,7 @@ export interface Person {
   name?: string
   displayName?: string
   role?: string
+  isJamonero?: boolean
   phone?: string
   department?: string
   meetingPoint?: string

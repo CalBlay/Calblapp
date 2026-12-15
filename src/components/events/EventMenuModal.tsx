@@ -261,6 +261,7 @@ export default function EventMenuModal({
       department: responsable.department,
       meetingPoint: responsable.meetingPoint,
       time: responsable.time,
+      isJamonero: responsable.isJamonero,
     })) ?? []
 
 const conductorsPersons =
@@ -272,6 +273,7 @@ const conductorsPersons =
     meetingPoint: c.meetingPoint,
     time: c.time,
     plate: c.plate,
+    isJamonero: c.isJamonero,
   })) ?? []
 
 const treballadorsPersons =
@@ -282,6 +284,7 @@ const treballadorsPersons =
     department: t.department,
     meetingPoint: t.meetingPoint,
     time: t.time,
+    isJamonero: t.isJamonero,
   })) ?? []
 
   useEffect(() => {
