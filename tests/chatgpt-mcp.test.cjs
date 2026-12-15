@@ -10,10 +10,12 @@ test('one admin, issuer, subject, client, scope and audience only',async()=>{
   assert.ok(!accepts({...t,sub:'2'},cfg,50))
   assert.ok(!accepts(t,cfg,100))
   const u = {email:'test@example.org',role:'admin'}
-  assert.ok(adminAllowed(u,u.email))
-  assert.ok(!adminAllowed(u,'other@example.org'))
-  assert.ok(!adminAllowed({...u,role:'cap'},u.email))
-  assert.ok(!adminAllowed({...u,disabled:true},u.email))
+  assert.ok(adminAllowed(u,u.email,'owner','owner'))
+  assert.ok(!adminAllowed({...u,userId:"other"},u.email,"owner","owner"))
+  assert.ok(!adminAllowed(u,u.email,"owner","other"))
+  assert.ok(!adminAllowed(u,'other@example.org','owner','owner'))
+  assert.ok(!adminAllowed({...u,role:'cap'},u.email,'owner','owner'))
+  assert.ok(!adminAllowed({...u,disabled:true},u.email,'owner','owner'))
 })
 test('date bounds, minimization, missing pax and no silent truncation',async()=>{
   const {validRange,summarize} = await mod
