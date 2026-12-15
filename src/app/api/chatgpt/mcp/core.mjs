@@ -27,8 +27,9 @@ export function accepts(t, cfg, now) {
     typeof t.scope === 'string' && t.scope.split(' ').includes(scope)
 }
 
-export function adminAllowed(user, email) {
-  return Boolean(email && user && user.email === email && user.disabled !== true &&
+export function adminAllowed(user, email, sessionId, documentId) {
+  return Boolean(sessionId && documentId === sessionId && user && (user.userId || documentId) === sessionId &&
+    email && user.email === email && user.disabled !== true &&
     user.active !== false && user.isActive !== false &&
     (user.role === 'admin' || user.isAdmin === true))
 }
