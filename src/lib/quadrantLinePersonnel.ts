@@ -241,6 +241,7 @@ function scheduledPerson(params: {
   const startTimeReal =
     text(line.startTimeReal) ||
     text(base.startTimeReal)
+  const explicitLineRole = norm(line.role)
 
   return {
     ...base,
@@ -248,10 +249,11 @@ function scheduledPerson(params: {
     id: text(line.personId || line.id || base.id || base.personId || base.workerId) || undefined,
     name,
     role: roleOf(line.role, base.role || fallbackRole),
-    isJamonero:
-      norm(line.role) === 'jamonero' ||
-      line.isJamonero === true ||
-      base.isJamonero === true,
+    // Si hi ha una linia operativa, el seu rol mana sobre el resum superior.
+    // Aixi distingim qui hi va com a jamonero de qui nomes en te la capacitat.
+    isJamonero: explicitLineRole
+      ? explicitLineRole === 'jamonero' || line.isJamonero === true
+      : base.isJamonero === true,
     startDate,
     endDate,
     // L'hora real passa a ser l'inici efectiu per a tots els consumidors

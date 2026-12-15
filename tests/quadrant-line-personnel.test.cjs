@@ -111,6 +111,23 @@ test('legacy worker isJamonero flag is preserved for event personnel', () => {
   assert.equal(person.isJamonero, true)
 })
 
+test('explicit worker role overrides a stale top-level jamonero flag', () => {
+  const [person] = collectQuadrantLinePersonnel({
+    startDate: '2026-12-20',
+    treballadors: [{ id: 'worker-1', name: 'Carolina', isJamonero: true }],
+    groups: [
+      {
+        roleLines: [
+          { personId: 'worker-1', personName: 'Carolina', role: 'treballador' },
+        ],
+      },
+    ],
+  })
+
+  assert.equal(person.role, 'treballador')
+  assert.equal(person.isJamonero, false)
+})
+
 test('arrival time follows person, group and quadrant precedence', () => {
   const rows = collectQuadrantLinePersonnel({
     startDate: '2026-11-10',
