@@ -6,7 +6,10 @@ import { callback, clientIsPublished, config, consentProof, fail, issue, noStore
 export const dynamic = 'force-dynamic'
 const cookie = '__Host-calblay-mcp'
 const page = (html,nonce) => new Response('<!doctype html><html lang="ca"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Accés a CalBlapp</title><body><main><h1>CalBlapp · ChatGPT</h1>'+html+'</main></body></html>',{headers:{
-  ...noStore,'Content-Type':'text/html; charset=utf-8','Content-Security-Policy':"default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'self' https://chatgpt.com",
+  ...noStore,
+  // Preserve Origin on the consent POST without disclosing the OAuth query in Referer.
+  'Referrer-Policy':'strict-origin',
+  'Content-Type':'text/html; charset=utf-8','Content-Security-Policy':"default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'self' https://chatgpt.com",
   ...(nonce ? {'Set-Cookie':cookie+'='+nonce+'; Max-Age=300; Path=/; Secure; HttpOnly; SameSite=Lax'} : {})
 }})
 async function admin(c) {
