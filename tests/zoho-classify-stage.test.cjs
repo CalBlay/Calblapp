@@ -121,11 +121,11 @@ test('restaurant centres keep priority over Pipeline when resolving LN', async (
   assert.equal(company.LN, 'Empresa')
 })
 
-test('normalizeZohoDeals preserves every current Finca_2 space without duplicates', async () => {
+test('normalizeZohoDeals preserves every current Finca_2 space for Casaments', async () => {
   const dependencies = {
     parseZohoDate: (value) => value || null,
     parseZohoTime: () => null,
-    getLN: async () => 'Empresa',
+    getLN: async () => 'Casaments',
     lnForMartaGranatoCommercial: (ln) => ln,
     stripCode: (value) => String(value).replace(/\s*\([^)]+\)\s*/g, '').trim(),
     normalizeIncomingZohoCode: (value) => value || null,
@@ -143,7 +143,7 @@ test('normalizeZohoDeals preserves every current Finca_2 space without duplicate
       id: 'multi-space',
       Deal_Name: 'OMNITEL COMUNICACIONES SL',
       Stage: 'Propuesta',
-      Pipeline: 'Corporativo',
+      Pipeline: 'Bodas',
       Fecha_del_evento: '2027-02-03',
       Owner: { id: 'owner-1', name: 'Anna Ferrete' },
       Finca_2: [
@@ -162,6 +162,48 @@ test('normalizeZohoDeals preserves every current Finca_2 space without duplicate
     'Masia Torreblanca',
     'Mirador de les Caves',
   ])
+})
+
+test('normalizeZohoDeals uses current Espai_2 for Empresa instead of lead-form Finca_2 choices', async () => {
+  const dependencies = {
+    parseZohoDate: (value) => value || null,
+    parseZohoTime: () => null,
+    getLN: async () => 'Empresa',
+    lnForMartaGranatoCommercial: (ln) => ln,
+    stripCode: (value) => String(value).replace(/\s*\([^)]+\)\s*/g, '').trim(),
+    normalizeIncomingZohoCode: (value) => value || null,
+    extractCodeFromName: (value) => String(value).match(/\(([^)]+)\)/)?.[1] || null,
+    isBadCode: () => false,
+    hasRestaurantKeyword: () => false,
+    findFincaForUbicacio: () => null,
+    extractZohoDisplayName: () => null,
+    operativeResponsableFromZohoDeal: () => '',
+    fincaLnForDeal: (ln) => ln,
+  }
+
+  const [deal] = await normalizeZohoDeals(
+    [{
+      id: 'qida',
+      Deal_Name: 'QIDA / 04/06/27 / 400',
+      Stage: 'Seguiment 1',
+      Pipeline: 'Empresas',
+      Fecha_del_evento: '2027-06-04',
+      Owner: { id: 'owner-1', name: 'Anna Ferrete' },
+      Finca_2: [
+        'Clos la Plana (CCE00003)',
+        'Font de la Canya (CCE00001)',
+        "La Masia d'Esplugues (CCE00006)",
+        'Josep Masachs (CCE00009)',
+        'Mirador de les Caves (CCE00007)',
+        'SesOliveres (CCE00008)',
+      ],
+      Espai_2: ['Masia Rosas (CEU0110)'],
+    }],
+    dependencies
+  )
+
+  assert.equal(deal.Ubicacio, 'Masia Rosas')
+  assert.deepEqual(deal.Ubicacions, ['Masia Rosas'])
 })
 
 test('normalizeZohoDeals ignores stale Espai_2 locations when Finca_2 is informed', async () => {

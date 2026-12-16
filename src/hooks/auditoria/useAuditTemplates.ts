@@ -1,8 +1,6 @@
 'use client'
 
 import { useEffect, useState } from 'react'
-import { collection, getDocs, query, where } from 'firebase/firestore'
-import { db } from '@/lib/firebaseClient'
 import type { AuditDepartment, AuditTemplatePreview, AuditTemplateStatus } from '@/types/auditoria'
 
 const DEFAULT_DEPARTMENT: AuditDepartment = 'comercial'
@@ -51,10 +49,6 @@ function formatDate(value: unknown): string {
   return '-'
 }
 
-function blocksCount(blocks: unknown): number {
-  if (Array.isArray(blocks)) return blocks.length
-  return 0
-}
 
 export function useAuditTemplates(options?: { department?: AuditDepartment | null }) {
   const [templates, setTemplates] = useState<AuditTemplatePreview[]>([])
@@ -88,19 +82,18 @@ export function useAuditTemplates(options?: { department?: AuditDepartment | nul
       setLoading(true)
       setError(null)
       try {
-        const baseRef = collection(db, 'audit_templates')
-        const ref = options?.department
-          ? query(baseRef, where('department', '==', options.department))
-          : baseRef
-        const snap = await getDocs(ref)
+        const params = new URLSearchParams({ view: 'templates' })
+        if (options?.department) params.set('department', options.department)
+        const res = await fetch('/api/private-views?' + params, { cache: 'no-store' })
+        if (!res.ok) throw new Error('No s’han pogut consultar les plantilles')
+        const dataRows: Record<string, unknown>[] = await res.json()
         if (cancelled) return
-        const rows: AuditTemplatePreview[] = snap.docs.map((docSnap) => {
-          const data = docSnap.data() as Record<string, unknown>
+        const rows: AuditTemplatePreview[] = dataRows.map(data => {
           return {
-            id: docSnap.id,
+            id: String(data.id),
             name: String(data.name || 'Plantilla sense nom'),
             department: normalizeDepartment(data.department),
-            blocks: blocksCount(data.blocks),
+            blocks: Number(data.blocks),
             updatedAt: formatDate(data.updatedAt || data.createdAt),
             status: normalizeStatus(data.status),
             isVisible: Boolean(data.isVisible),
