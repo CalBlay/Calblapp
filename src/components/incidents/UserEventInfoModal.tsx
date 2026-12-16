@@ -11,10 +11,8 @@ import {
 
 import { Loader2, Users, X } from 'lucide-react'
 
-import { db } from '@/lib/firebaseClient'
 import { typography } from '@/lib/typography'
 import { cn } from '@/lib/utils'
-import { doc, getDoc, collection, query, where, getDocs } from 'firebase/firestore'
 
 interface Props {
   open: boolean
@@ -25,6 +23,7 @@ interface Props {
 export default function EventResponsablesModal({ open, onOpenChange, eventCode }: Props) {
   const [loading, setLoading] = useState(true)
 
+  const [failed, setFailed] = useState(false)
   const [comercial, setComercial] = useState<string | null>(null)
   const [responsables, setResponsables] = useState<{
     serveis: string | null
@@ -39,36 +38,22 @@ export default function EventResponsablesModal({ open, onOpenChange, eventCode }
   useEffect(() => {
     if (!open || !eventCode) return
 
-    const fetchData = async () => {
-      setLoading(true)
-
-      // 🔹 Llegir stage_verd → comercial
-      const qStage = query(
-        collection(db, 'stage_verd'),
-        where('code', '==', eventCode)
-      )
-      const snapStage = await getDocs(qStage)
-
-      if (!snapStage.empty) {
-        const data = snapStage.docs[0].data()
-        setComercial(data?.Comercial || null)
-      }
-
-      // 🔹 Responsables de cada departament
-      const serv = await getDoc(doc(db, 'quadrantsServeis', eventCode))
-      const logi = await getDoc(doc(db, 'quadrantsLogistica', eventCode))
-      const cuin = await getDoc(doc(db, 'quadrantsCuina', eventCode))
-
-      setResponsables({
-        serveis: serv.exists() ? serv.data()?.responsable?.responsableName || null : null,
-        logistica: logi.exists() ? logi.data()?.responsable?.responsableName || null : null,
-        cuina: cuin.exists() ? cuin.data()?.responsable?.responsableName || null : null,
+    let cancelled = false
+    setLoading(true)
+    setFailed(false)
+    fetch('/api/private-views?view=responsables&id=' + encodeURIComponent(eventCode), { cache: 'no-store' })
+      .then(res => {
+        if (!res.ok) throw new Error()
+        return res.json()
       })
-
-      setLoading(false)
-    }
-
-    fetchData()
+      .then(({ comercial, serveis, logistica, cuina }) => {
+        if (cancelled) return
+        setComercial(comercial)
+        setResponsables({ serveis, logistica, cuina })
+      })
+      .catch(() => { if (!cancelled) setFailed(true) })
+      .finally(() => { if (!cancelled) setLoading(false) })
+    return () => { cancelled = true }
   }, [open, eventCode])
 
   return (
@@ -91,7 +76,7 @@ export default function EventResponsablesModal({ open, onOpenChange, eventCode }
           </DialogTitle>
         </DialogHeader>
 
-        {loading ? (
+        {failed ? <p role="alert">No s’han pogut consultar els responsables.</p> : loading ? (
           <div className="flex items-center justify-center py-10">
             <Loader2 className={cn('animate-spin w-6 h-6', typography('bodySm'))} />
           </div>

@@ -12,8 +12,6 @@ import {
 } from '@/components/ui/dialog'
 import { Loader2, MapPin, Info, XCircle, X } from 'lucide-react'
 
-import { db } from '@/lib/firebaseClient'
-import { doc, getDoc } from 'firebase/firestore'
 
 interface Props {
   fincaId: string | null
@@ -41,21 +39,25 @@ export default function FincaModal({ fincaId, open, onOpenChange }: Props) {
   useEffect(() => {
     if (!fincaId || !open) return
 
+    let cancelled = false
     const fetchFinca = async () => {
       try {
         setLoading(true)
-        const ref = doc(db, 'finques', fincaId)
-        const snap = await getDoc(ref)
-
-        if (snap.exists()) setFinca({ id: snap.id, ...(snap.data() as FincaFirestoreDoc) })
+        setFinca(null)
+        const res = await fetch('/api/private-views?view=contacts&id=' + encodeURIComponent(fincaId), { cache: 'no-store' })
+        if (!res.ok) throw new Error('No s’ha pogut consultar la finca')
+        const data = await res.json() as FincaFirestoreDoc
+        if (!cancelled) setFinca({ id: fincaId, ...data })
       } catch (err) {
+        if (cancelled) return
         console.error('❌ Error carregant finca:', err)
       } finally {
-        setLoading(false)
+        if (!cancelled) setLoading(false)
       }
     }
 
     fetchFinca()
+    return () => { cancelled = true }
   }, [fincaId, open])
 
   return (
