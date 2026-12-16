@@ -1,9 +1,10 @@
-export const dynamic = 'force-dynamic'
+import { config, fail, json } from '../../../../../api/chatgpt/mcp/auth.mjs'
+import { scope } from '../../../../../api/chatgpt/mcp/core.mjs'
 
+export const dynamic = 'force-dynamic'
 export function GET(req) {
-  const {CB_MCP_ENABLED, CB_MCP_RESOURCE, CB_MCP_ISSUER} = process.env
-  if (CB_MCP_ENABLED !== 'true' || !CB_MCP_ISSUER?.startsWith('https://') ||
-      CB_MCP_RESOURCE !== new URL(req.url).origin+'/api/chatgpt/mcp') return new Response(null,{status:404})
-  return Response.json({resource:CB_MCP_RESOURCE,authorization_servers:[CB_MCP_ISSUER],
-    scopes_supported:['calblay.events.read'],bearer_methods_supported:['header']})
+  const c = config(req)
+  if (!c) return fail(404)
+  return json({resource:c.resource,authorization_servers:[c.issuer],
+    scopes_supported:[scope],bearer_methods_supported:['header']})
 }

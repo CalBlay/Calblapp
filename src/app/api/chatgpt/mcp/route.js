@@ -1,4 +1,8 @@
-import { accepts, adminAllowed, scope, summarize, tools, validRange } from './core.mjs'
+import { summarize, tools, validRange } from './core.mjs'
+
+import { config, authorized, owner } from './auth.mjs'
+import { readers, resolve, readRows, result as report } from './readers.mjs'
+import { scope } from './core.mjs'
 
 export const dynamic = 'force-dynamic'
 export const runtime = 'nodejs'
@@ -7,13 +11,8 @@ const deny = status => new Response(null,{status,headers})
 const json = data => Response.json(data,{headers})
 
 export async function POST(req) {
-  const e = process.env
-  const cfg = {issuer:e.CB_MCP_ISSUER,subject:e.CB_MCP_SUBJECT,client:e.CB_MCP_CHATGPT_CLIENT_ID,
-    resource:e.CB_MCP_RESOURCE, email:e.CB_MCP_ADMIN_EMAIL, uid:e.CB_MCP_USER_DOC_ID,
-    endpoint:e.CB_MCP_INTROSPECTION, basic:e.CB_MCP_INTROSPECTION_BASIC}
-  if (e.CB_MCP_ENABLED !== 'true' || Object.values(cfg).some(v=>!v?.trim()) ||
-      ![cfg.issuer,cfg.endpoint,cfg.resource].every(url=>url.startsWith('https://')) ||
-      req.url !== cfg.resource || cfg.uid.includes('/')) return deny(404)
+  const cfg = config(req)
+  if (!cfg || req.url !== cfg.resource) return deny(404)
   const origin = req.headers.get('origin')
   if (origin && origin !== new URL(cfg.resource).origin && origin !== 'https://chatgpt.com') return deny(403)
   const challenge = () => new Response(null,{status:401,headers:{...headers,
@@ -22,14 +21,9 @@ export async function POST(req) {
   if (!token) return challenge()
   let db
   try {
-    const res = await fetch(cfg.endpoint,{method:'POST',redirect:'error',cache:'no-store',
-      signal:AbortSignal.timeout(5000),headers:{Authorization:'Basic '+cfg.basic},
-      body:new URLSearchParams({token,token_type_hint:'access_token'})})
-    if (!res.ok) return deny(503)
-    if (!accepts(await res.json(),cfg,Date.now()/1000)) return challenge()
     db = (await import('@/services/db')).firestore
-    const user = await db.collection('users').doc(cfg.uid).get()
-    if (!adminAllowed(user.data(),cfg.email,cfg.uid,user.id)) return deny(403)
+    if (!await authorized(db,cfg,token)) return challenge()
+    if (!await owner(db,cfg)) return deny(403)
   } catch { return deny(503) }
   if (req.headers.get('content-type')?.split(';')[0].trim() !== 'application/json') return deny(415)
   let rpc
@@ -49,8 +43,20 @@ export async function POST(req) {
       ? params.protocolVersion : '2025-11-25',
     capabilities:{tools:{}},serverInfo:{name:'calblay',version:'0.1.0'}})
   if (method === 'ping') return ok({})
-  if (method === 'tools/list') return ok({tools})
+  if (method === 'tools/list') return ok({tools:[...tools,...readers]})
   if (method !== 'tools/call') return error(-32601,'Method not found')
+  const spec = resolve(params?.name,params?.arguments)
+  if (spec) {
+    try {
+      const args=params.arguments
+      const data=report(spec,args,await readRows(db,spec,args,cfg))
+      const text=JSON.stringify(data)
+      if (text.length>65000) return ok({isError:true,content:[{type:'text',text:'Redueix el període o aplica un filtre.'}]})
+      return ok({content:[{type:'text',text}]})
+    } catch (e) {
+      return error(-32603,e instanceof RangeError?'Consulta massa extensa. Acota el període.':'Consulta no disponible')
+    }
+  }
   if (!tools.some(t=>t.name===params?.name) || !validRange(params.arguments)) return error(-32602,'Invalid tool or dates')
   const {des,fins} = params.arguments
   const next = new Date(Date.parse(fins)+86400000).toISOString().slice(0,10)

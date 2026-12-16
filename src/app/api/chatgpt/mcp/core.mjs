@@ -1,5 +1,5 @@
 // CalBlay MCP pilot. All calls are read-only and scoped to one OAuth subject.
-export const scope = 'calblay.events.read'
+export const scope = 'calblay.operations.read'
 export const tools = ['resum_confirmats', 'llistar_confirmats'].map(name => ({
   name,
   description: (name === 'resum_confirmats' ? 'Nombre de serveis i comensals coneguts' : 'Codi, data i comensals, màxim 100 serveis') +
@@ -17,14 +17,6 @@ export function validRange(args) {
         !Number.isFinite(Date.parse(date)) || new Date(date).toISOString().slice(0,10) !== date) return false
   }
   return args.des <= args.fins && Date.parse(args.fins)-Date.parse(args.des) <= 30*86400000
-}
-
-export function accepts(t, cfg, now) {
-  return t?.active === true && t.iss === cfg.issuer && t.sub === cfg.subject &&
-    t.client_id === cfg.client && Number.isSafeInteger(t.exp) && t.exp > now &&
-    (t.nbf === undefined || (Number.isSafeInteger(t.nbf) && t.nbf <= now)) &&
-    (Array.isArray(t.aud) ? t.aud : [t.aud]).includes(cfg.resource) &&
-    typeof t.scope === 'string' && t.scope.split(' ').includes(scope)
 }
 
 export function adminAllowed(user, email, sessionId, documentId) {
