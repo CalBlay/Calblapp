@@ -242,16 +242,25 @@ export async function normalizeZohoDeals(
     let ln = pipelineLn || await deps.getLN(deal.Owner?.id)
     ln = deps.lnForMartaGranatoCommercial(ln, ownerCommercial)
 
-    // `Finca_2` is the current Zoho source of truth. `Espai_2` is a legacy
-    // field which can retain selections that users have already removed from
-    // the opportunity (Zoho still returns those stale values through the API).
-    // Keep it only as a fallback for older records where Finca_2 is empty.
+    // Zoho uses a different authoritative location field per business line:
+    // Casaments keeps the current selection in `Finca_2`, while Empresa keeps
+    // it in `Espai_2`. The other field can still contain the initial choices
+    // submitted by a lead form, even after the opportunity has been narrowed
+    // down to one venue. Only use the non-authoritative field as a fallback.
     const finques = (deal.Finca_2 || []).filter((value) =>
       String(value || '').trim()
     )
-    const ubicacions = finques.length > 0
-      ? finques
-      : (deal.Espai_2 || []).filter((value) => String(value || '').trim())
+    const espais = (deal.Espai_2 || []).filter((value) =>
+      String(value || '').trim()
+    )
+    const isEmpresa = ln
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .toLowerCase()
+      .trim() === 'empresa'
+    const ubicacions = isEmpresa
+      ? (espais.length > 0 ? espais : finques)
+      : (finques.length > 0 ? finques : espais)
     const ubicacioLabels = Array.from(
       new Map(
         ubicacions
