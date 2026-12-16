@@ -483,17 +483,15 @@ export default function QuadrantsPage() {
   ]
 
   const handleDatesChange = (f: SmartFiltersChange) => {
-    if (f.start) {
-      const base = new Date(f.start)
-      const weekStart = startOfWeek(base, { weekStartsOn: 1 })
-      const weekEnd = endOfWeek(base, { weekStartsOn: 1 })
-      setFilters((prev) => ({
-        ...prev,
-        start: format(weekStart, 'yyyy-MM-dd'),
-        end: format(weekEnd, 'yyyy-MM-dd'),
-        mode: 'week',
-      }))
-    }
+    if (!f.start || !f.end) return
+    const mode = f.mode === 'year' ? 'range' : f.mode
+
+    setFilters((prev) => ({
+      ...prev,
+      start: f.start!,
+      end: f.end!,
+      mode: mode ?? prev.mode,
+    }))
   }
 
   const resetFilters = () => {
