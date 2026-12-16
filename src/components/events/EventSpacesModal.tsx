@@ -10,8 +10,6 @@ import {
 } from '@/components/ui/dialog'
 import { Loader2, Home, X } from 'lucide-react'
 
-import { db } from '@/lib/firebaseClient'
-import { doc, getDoc } from 'firebase/firestore'
 import SpaceMediaGallery from '@/components/spaces/SpaceMediaGallery'
 
 /**
@@ -104,26 +102,26 @@ export default function EventSpacesModal({
   useEffect(() => {
     if (!open || !fincaId) return
 
+    let cancelled = false
     const load = async () => {
       try {
         setLoading(true)
-        const ref = doc(db, 'finques', fincaId)
-        const snap = await getDoc(ref)
-
-        if (snap.exists()) {
-          setFinca({ id: snap.id, ...(snap.data() as FincaFirestoreDoc) })
-        } else {
-          setFinca(null)
-        }
+        setFinca(null)
+        const res = await fetch('/api/private-views?view=production&id=' + encodeURIComponent(fincaId), { cache: 'no-store' })
+        if (!res.ok) throw new Error('No s’ha pogut consultar la finca')
+        const data = await res.json() as FincaFirestoreDoc
+        if (!cancelled) setFinca({ id: fincaId, ...data })
       } catch (err) {
+        if (cancelled) return
         console.error('❌ Error carregant espai:', err)
         setFinca(null)
       } finally {
-        setLoading(false)
+        if (!cancelled) setLoading(false)
       }
     }
 
     load()
+    return () => { cancelled = true }
   }, [open, fincaId])
 
   const produccio = useMemo<ProduccioRecord>(() => {
