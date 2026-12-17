@@ -36,7 +36,7 @@ export function TreballadorsPanel() {
   })
   const [csvBusy, setCsvBusy] = useState(false)
   const [workerListQuery, setWorkerListQuery] = useState('')
-  const [newWorkerOpen, setNewWorkerOpen] = useState(true)
+  const [newWorkerOpen, setNewWorkerOpen] = useState(false)
   const [activeWorkersOpen, setActiveWorkersOpen] = useState(true)
 
   const load = useCallback(async () => {
@@ -240,7 +240,7 @@ export function TreballadorsPanel() {
 
   return (
     <div className="space-y-6 w-full">
-      <div className="rounded-xl border border-border bg-card p-4 sm:p-5 space-y-4 w-full">
+      <div className="rounded-2xl border border-slate-200 bg-card p-4 sm:p-6 space-y-5 w-full dark:border-slate-800">
         <button
           type="button"
           className="flex w-full items-center justify-between gap-3 text-left"
@@ -359,7 +359,10 @@ export function TreballadorsPanel() {
           onClick={() => setActiveWorkersOpen((open) => !open)}
           aria-expanded={activeWorkersOpen}
         >
-          <h2 className="font-semibold text-base">Treballadors actius</h2>
+          <div>
+            <h2 className="text-xl font-bold tracking-tight sm:text-2xl">Treballadors actius</h2>
+            <p className="mt-1 text-sm text-muted-foreground">Personal disponible per assignar sol·licituds de roba.</p>
+          </div>
           <ChevronDown
             className={cn(
               'h-4 w-4 shrink-0 text-muted-foreground transition-transform',
@@ -385,9 +388,9 @@ export function TreballadorsPanel() {
           </div>
         </div>
 
-        <div className={taulaContentidorScroll}>
+        <div className={cn(taulaContentidorScroll, 'max-h-[calc(100vh-18rem)] min-h-[24rem] overflow-auto rounded-2xl border-2 [&_tbody_td]:px-4 [&_tbody_td]:py-4 [&_thead_th]:h-12 [&_thead_th]:px-4')}>
           <Table>
-            <TableHeader>
+            <TableHeader className="sticky top-0 z-30 bg-card shadow-sm">
               <TableRow>
                 <TableHead className={taulaThText}>Nom</TableHead>
                 <TableHead className={cn(taulaThText, 'w-[40%]')}>Departament</TableHead>
@@ -419,9 +422,9 @@ export function TreballadorsPanel() {
               ) : (
                 treballadorsFiltrats.map((r) => (
                   <TableRow key={r.id}>
-                    <TableCell className="text-sm font-medium">{r.name}</TableCell>
+                    <TableCell className="text-base font-semibold">{r.name}</TableCell>
                     <TableCell>
-                      <span className="inline-flex rounded-md border border-border bg-muted/50 px-2 py-0.5 text-xs text-foreground">
+                      <span className="inline-flex rounded-lg border border-border bg-muted/50 px-3 py-1 text-sm text-foreground">
                         {r.department}
                       </span>
                     </TableCell>

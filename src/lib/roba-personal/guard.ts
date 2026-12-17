@@ -178,9 +178,17 @@ export async function requireRobaTabViewAccess(
 ): Promise<ResolveRobaAccessOk | ResolveRobaAccessFail> {
   const auth = await requireAuth()
   if (!auth.ok) return auth
+  const resolved = await resolveRobaAccess()
+  if (!resolved.ok) return resolved
+  if (
+    resolved.access.scope === 'full' &&
+    ROBA_WORKFLOW_UI_PATHS.includes(uiPath as (typeof ROBA_WORKFLOW_UI_PATHS)[number])
+  ) {
+    return resolved
+  }
   const viewDenied = await assertRobaTabViewForAuth(auth, uiPath)
   if (viewDenied) return viewDenied
-  return resolveRobaAccess()
+  return resolved
 }
 
 /**
@@ -191,10 +199,17 @@ export async function requireRobaWorkflowAccess(): Promise<
 > {
   const auth = await requireAuth()
   if (!auth.ok) return auth
+  const resolved = await resolveRobaAccess()
+  if (!resolved.ok) return resolved
+
+  // RRHH i administració treballen sobre una única cua compartida. Els
+  // overrides individuals de pestanyes no poden tallar aquest circuit.
+  if (resolved.access.scope === 'full') return resolved
+
   if (!(await requireRobaWorkflowView(auth))) {
     return { ok: false, res: robaTabForbiddenResponse() }
   }
-  return resolveRobaAccess()
+  return resolved
 }
 
 /** Lectura de productes (pestanya Productes o flux operatiu). */
@@ -203,11 +218,14 @@ export async function requireRobaProductsReadAccess(): Promise<
 > {
   const auth = await requireAuth()
   if (!auth.ok) return auth
+  const resolved = await resolveRobaAccess()
+  if (!resolved.ok) return resolved
+  if (resolved.access.scope === 'full') return resolved
   const paths = [ROBA_SUBMODULE_PATHS.productes, ...ROBA_WORKFLOW_UI_PATHS]
   if (!(await requireRobaAnyTabView(auth, paths))) {
     return { ok: false, res: robaTabForbiddenResponse() }
   }
-  return resolveRobaAccess()
+  return resolved
 }
 
 /** Lectura de treballadors (pestanya Treballadors o flux operatiu). */
@@ -216,11 +234,14 @@ export async function requireRobaWorkersReadAccess(): Promise<
 > {
   const auth = await requireAuth()
   if (!auth.ok) return auth
+  const resolved = await resolveRobaAccess()
+  if (!resolved.ok) return resolved
+  if (resolved.access.scope === 'full') return resolved
   const paths = [ROBA_SUBMODULE_PATHS.treballadors, ...ROBA_WORKFLOW_UI_PATHS]
   if (!(await requireRobaAnyTabView(auth, paths))) {
     return { ok: false, res: robaTabForbiddenResponse() }
   }
-  return resolveRobaAccess()
+  return resolved
 }
 
 /**

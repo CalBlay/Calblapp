@@ -605,14 +605,17 @@ export function EstocPanel() {
 
   return (
     <div className="space-y-6 w-full">
-      <div className="rounded-xl border border-border bg-card p-4 sm:p-5 space-y-4 w-full">
+      <div className="rounded-2xl border border-slate-200 bg-card p-4 shadow-sm sm:p-6 space-y-5 w-full dark:border-slate-800">
         <button
           type="button"
           className="flex w-full items-center justify-between gap-3 text-left"
           onClick={() => setStockOverviewOpen((open) => !open)}
           aria-expanded={stockOverviewOpen}
         >
-          <h2 className="font-semibold text-base">Vista d’estoc i previsió</h2>
+          <div>
+            <h2 className="text-xl font-bold tracking-tight sm:text-2xl">Estoc i previsió</h2>
+            <p className="mt-1 text-sm text-muted-foreground">Disponibilitat real, reserves i necessitats de reposició.</p>
+          </div>
           <ChevronDown
             className={cn(
               'h-4 w-4 shrink-0 text-muted-foreground transition-transform',
@@ -700,9 +703,9 @@ export function EstocPanel() {
             aria-label="Cercar a la vista d’estoc"
           />
         </div>
-        <div className={taulaContentidorScroll}>
+        <div className={cn(taulaContentidorScroll, 'max-h-[calc(100vh-18rem)] min-h-[26rem] overflow-auto rounded-2xl border-2 [&_tbody_td]:px-3 [&_tbody_td]:py-3.5 [&_thead_th]:h-12 [&_thead_th]:px-3')}>
           <Table>
-            <TableHeader>
+            <TableHeader className="sticky top-0 z-30 bg-card shadow-sm">
               <TableRow>
                 <TableHead className={taulaThText}>Codi</TableHead>
                 <TableHead className={taulaThText}>Article</TableHead>
@@ -774,7 +777,7 @@ export function EstocPanel() {
                   }
                 >
                   <TableCell className="font-mono text-xs">{r.code}</TableCell>
-                  <TableCell className="text-sm max-w-[200px]">
+                  <TableCell className="text-base font-medium max-w-[280px]">
                     {(r.size ?? '').trim() ? `${r.name} · ${(r.size ?? '').trim()}` : r.name}
                     <span className="block text-xs text-muted-foreground">{r.supplier}</span>
                   </TableCell>

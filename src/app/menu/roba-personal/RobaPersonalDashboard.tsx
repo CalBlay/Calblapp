@@ -108,19 +108,44 @@ export default function RobaPersonalDashboard() {
       ['informes', 'Informes'],
       ['sollicituds', 'Sol·licituds'],
       ['preparacio', 'Preparació'],
-      ['recollides', 'Recepcions'],
+      ...(isRobaFullUser ? [] : ([['recollides', 'Recepcions']] as const)),
       ['entregues', 'Entregues'],
       ['compres', 'Compres'],
     ] as const
-  }, [isRobaWorkerSelf, isRobaDeptLeadTabs])
+  }, [isRobaWorkerSelf, isRobaDeptLeadTabs, isRobaFullUser])
 
   const visibleTabs = useMemo(() => {
     return roleTabDefs.filter(([id]) => {
       if (id === 'informes' && !isRobaFullUser) return false
+      // El circuit operatiu de RRHH és una cua compartida: cap configuració
+      // individual de permisos pot ocultar-ne una etapa a un membre de l'equip.
+      if (
+        isRobaFullUser &&
+        (id === 'sollicituds' ||
+          id === 'preparacio' ||
+          id === 'entregues')
+      ) {
+        return true
+      }
       if (!permsReady) return true
       return canViewPath(robaTabUiPath(id))
     })
   }, [roleTabDefs, isRobaFullUser, permsReady, canViewPath])
+
+  const canRenderTab = useCallback(
+    (id: TabId) => {
+      if (
+        isRobaFullUser &&
+        (id === 'sollicituds' ||
+          id === 'preparacio' ||
+          id === 'entregues')
+      ) {
+        return true
+      }
+      return !permsReady || canViewPath(robaTabUiPath(id))
+    },
+    [isRobaFullUser, permsReady, canViewPath]
+  )
 
   const visibleTabIds = useMemo(() => new Set(visibleTabs.map(([id]) => id)), [visibleTabs])
 
@@ -164,12 +189,14 @@ export default function RobaPersonalDashboard() {
       {
         tab: 'preparacio',
         label: 'Per preparar',
-        value: operationalSummary.sentToRrhh,
+        // En el circuit directe de RRHH, tant les sol·licitades com les que
+        // ja consten enviades a RRHH són feina pendent de preparació.
+        value: operationalSummary.submitted + operationalSummary.sentToRrhh,
         tone: 'border-indigo-200 bg-indigo-50 text-indigo-950 dark:border-indigo-900/60 dark:bg-indigo-950/30 dark:text-indigo-100',
       },
       {
-        tab: 'recollides',
-        label: 'Per recollir',
+        tab: isRobaFullUser ? 'preparacio' : 'recollides',
+        label: isRobaFullUser ? 'Preparades per entregar' : 'Per recollir',
         value: operationalSummary.prepared,
         tone: 'border-amber-200 bg-amber-50 text-amber-950 dark:border-amber-900/60 dark:bg-amber-950/30 dark:text-amber-100',
       },
@@ -187,7 +214,18 @@ export default function RobaPersonalDashboard() {
       },
     ]
     return cards.filter((card) => visibleTabIds.has(card.tab))
-  }, [operationalSummary, isRobaWorkerSelf, isDeptLeadLimited, visibleTabIds])
+  }, [operationalSummary, isRobaWorkerSelf, isDeptLeadLimited, isRobaFullUser, visibleTabIds])
+
+  const operationalCountByTab = useMemo(() => {
+    if (!operationalSummary) return new Map<TabId, number>()
+    const pendingPreparation = operationalSummary.submitted + operationalSummary.sentToRrhh
+    return new Map<TabId, number>([
+      ['sollicituds', pendingPreparation],
+      ['preparacio', pendingPreparation],
+      ['recollides', operationalSummary.prepared],
+      ['entregues', operationalSummary.prepared + operationalSummary.readyForDelivery],
+    ])
+  }, [operationalSummary])
 
   useEffect(() => {
     if (urlTab) setTab(urlTab)
@@ -220,7 +258,7 @@ export default function RobaPersonalDashboard() {
 
   useEffect(() => {
     if (!permsReady) return
-    if (canViewPath(robaTabUiPath(tab))) return
+    if (canRenderTab(tab)) return
     const fallback = visibleTabs[0]?.[0]
     if (!fallback) return
     setTab(fallback)
@@ -231,7 +269,7 @@ export default function RobaPersonalDashboard() {
       p.delete('deliveryId')
     }
     router.replace(`/menu/roba-personal?${p.toString()}`, { scroll: false })
-  }, [permsReady, canViewPath, tab, visibleTabs, router, searchParams])
+  }, [permsReady, canRenderTab, tab, visibleTabs, router, searchParams])
 
   useEffect(() => {
     if (isRobaWorkerSelf) {
@@ -289,23 +327,30 @@ export default function RobaPersonalDashboard() {
   }
 
   return (
-    <div className="space-y-5 px-2 pb-8 sm:px-4">
+    <div className="space-y-2 px-2 pb-3 sm:px-3">
       <nav
-        className="space-y-3 rounded-xl border border-border bg-card p-3 shadow-sm sm:p-4"
+        className="rounded-xl border border-slate-200 bg-card p-2 shadow-sm dark:border-slate-800"
         aria-label="Seccions de Roba personal"
       >
-        <div role="tablist" aria-label="Seccions de Roba personal" className="space-y-3">
+        <div role="tablist" aria-label="Seccions de Roba personal" className="flex flex-wrap items-center gap-2">
           {tabGroups.map((group) => (
             <div
               key={group.id}
               role="presentation"
-              className="flex flex-col gap-2 sm:flex-row sm:items-center"
+              className="flex min-w-0 flex-wrap items-center gap-2"
             >
-              <span className="w-20 shrink-0 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
-                {group.label}
-              </span>
-              <div role="presentation" className="flex flex-wrap gap-2">
-                {group.tabs.map(([id, label]) => (
+              <div className="sr-only">
+                <span>
+                  {group.id === 'operativa' && isRobaFullUser ? 'Circuit RRHH' : group.label}
+                </span>
+              </div>
+              <div role="presentation" className={group.id === 'operativa'
+                ? 'flex flex-wrap gap-1.5'
+                : 'ml-1 flex flex-wrap gap-1 border-l border-slate-200 pl-2 dark:border-slate-700'}>
+                {group.tabs.map(([id, label], index) => {
+                  const operational = group.id === 'operativa'
+                  const count = operationalCountByTab.get(id)
+                  return (
                   <button
                     key={id}
                     id={`roba-tab-${id}`}
@@ -316,15 +361,36 @@ export default function RobaPersonalDashboard() {
                     tabIndex={tab === id ? 0 : -1}
                     onClick={() => setRobaTab(id)}
                     onKeyDown={(event) => handleTabKeyDown(event, visibleTabs, id)}
-                    className={`rounded-lg px-3 py-2 text-sm font-medium transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-offset-2 ${
-                      tab === id
-                        ? 'bg-indigo-600 text-white'
-                        : 'bg-muted text-muted-foreground hover:bg-muted/80'
-                    }`}
+                    className={operational
+                      ? `group flex h-10 items-center gap-2 rounded-lg border px-3 text-left transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-offset-2 ${
+                          tab === id
+                            ? 'border-indigo-600 bg-indigo-600 text-white shadow-md shadow-indigo-600/15'
+                            : 'border-slate-200 bg-white text-slate-700 hover:border-indigo-300 hover:bg-indigo-50/60 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:hover:border-indigo-700 dark:hover:bg-indigo-950/30'
+                        }`
+                      : `h-9 rounded-lg border px-2.5 text-xs font-medium transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 ${
+                          tab === id
+                            ? 'border-indigo-600 bg-indigo-600 text-white'
+                            : 'border-transparent bg-muted text-muted-foreground hover:border-slate-300 hover:bg-muted/80'
+                        }`}
                   >
-                    {label}
+                    {operational ? (
+                      <>
+                        <span className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-xs font-bold ${tab === id ? 'bg-white/20 text-white' : 'bg-indigo-100 text-indigo-700 dark:bg-indigo-950 dark:text-indigo-300'}`}>
+                          {index + 1}
+                        </span>
+                        <span className="min-w-0 flex-1">
+                          <span className="block text-sm font-semibold">{label}</span>
+                        </span>
+                        {typeof count === 'number' ? (
+                          <span className={`rounded-full px-2 py-0.5 text-xs font-bold tabular-nums ${tab === id ? 'bg-white text-indigo-700' : 'bg-slate-100 text-slate-800 dark:bg-slate-800 dark:text-slate-100'}`}>
+                            {count}
+                          </span>
+                        ) : null}
+                      </>
+                    ) : label}
                   </button>
-                ))}
+                  )
+                })}
               </div>
             </div>
           ))}
@@ -334,16 +400,16 @@ export default function RobaPersonalDashboard() {
             No tens cap pestanya de Roba personal habilitada.
           </p>
         ) : null}
-        <p className="mt-0.5 text-xs text-muted-foreground">
+        <p className="sr-only">
           {isRobaWorkerSelf
             ? "Demana material, consulta'n l'estat i confirma'n la recepció des d'aquí."
             : isDeptLeadLimited
               ? 'Flux: sol·licitud → enviament a RRHH → recollida del material → entrega al treballador.'
-              : 'Flux: sol·licitud → preparació de RRHH → recollida del departament → entrega al treballador.'}
+              : 'Flux RRHH: rebre la sol·licitud → preparar-la → entregar-la.'}
         </p>
       </nav>
 
-      {operationalCards.length > 0 ? (
+      {operationalCards.length > 0 && !isRobaFullUser ? (
         <section aria-labelledby="roba-operational-summary-title" className="space-y-2">
           <div className="flex items-center justify-between gap-3">
             <h2 id="roba-operational-summary-title" className="text-sm font-semibold">
@@ -382,7 +448,7 @@ export default function RobaPersonalDashboard() {
         {tab === 'informes' &&
           isRobaFullUser &&
           (!permsReady || canViewPath(robaTabUiPath('informes'))) && <RrhhInformesPanel />}
-        {tab === 'sollicituds' && (!permsReady || canViewPath(robaTabUiPath('sollicituds'))) && (
+        {tab === 'sollicituds' && canRenderTab('sollicituds') && (
           <SollicitudsPanel
             mode="requests"
             highlightRequestId={requestIdFromUrl}
@@ -390,7 +456,7 @@ export default function RobaPersonalDashboard() {
             onOperationalSummaryChange={handleOperationalSummaryChange}
           />
         )}
-        {tab === 'preparacio' && (!permsReady || canViewPath(robaTabUiPath('preparacio'))) && (
+        {tab === 'preparacio' && canRenderTab('preparacio') && (
           <SollicitudsPanel
             mode="prepare"
             highlightRequestId={requestIdFromUrl}
@@ -398,7 +464,7 @@ export default function RobaPersonalDashboard() {
             onOperationalSummaryChange={handleOperationalSummaryChange}
           />
         )}
-        {tab === 'recollides' && (!permsReady || canViewPath(robaTabUiPath('recollides'))) && (
+        {tab === 'recollides' && canRenderTab('recollides') && (
           <SollicitudsPanel
             mode="pickup"
             highlightRequestId={requestIdFromUrl}
@@ -407,7 +473,7 @@ export default function RobaPersonalDashboard() {
             onOperationalSummaryChange={handleOperationalSummaryChange}
           />
         )}
-        {tab === 'entregues' && (!permsReady || canViewPath(robaTabUiPath('entregues'))) && (
+        {tab === 'entregues' && canRenderTab('entregues') && (
           <EntreguesPanel
             prefillRequestId={requestIdFromUrl}
             prefillDeliveryId={deliveryIdFromUrl}

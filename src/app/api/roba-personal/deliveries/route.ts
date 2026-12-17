@@ -289,6 +289,11 @@ export async function POST(req: Request) {
   const action = String(body.action || '').trim()
   const requestId = robaRequestDocIdFromInput(String(body.requestId || ''))
   const sig = String(body.acknowledgmentSignatureDataUrl || '').trim()
+  const requestPreSnap = requestId ? await db.collection(REQ).doc(requestId).get() : null
+  const requestPreData = requestPreSnap?.exists
+    ? requestPreSnap.data() as Record<string, unknown>
+    : null
+  const isEventDelivery = requestPreData?.destinationType === 'event'
 
   const linkedActor = robaLinkedWorkerActor(access)
   const isLinkedWorkerDeliveryPost =
@@ -318,7 +323,7 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
     }
   }
-  if (!workerId) {
+  if (!workerId && !isEventDelivery) {
     return NextResponse.json({ error: 'Cal workerId.' }, { status: 400 })
   }
 
@@ -342,12 +347,13 @@ export async function POST(req: Request) {
     )
   }
 
-  const wsnap = await db.collection(WORK).doc(workerId).get()
-  if (!wsnap.exists) {
+  const wsnap = workerId ? await db.collection(WORK).doc(workerId).get() : null
+  if (!isEventDelivery && !wsnap?.exists) {
     return NextResponse.json({ error: 'Treballador no trobat.' }, { status: 400 })
   }
   const workerDept = String(
-    (wsnap.data() as { department?: string })?.department || ''
+    (wsnap?.data() as { department?: string } | undefined)?.department ||
+      requestPreData?.requestingDepartment || ''
   ).trim()
 
   if (sig.length > MAX_SIGNATURE_CHARS) {
@@ -483,7 +489,7 @@ export async function POST(req: Request) {
   let notifyWorkerUid: string | null = null
   let requestingDeptForNotify = ''
   if (access.scope === 'full' || access.scope === 'deptLead') {
-    notifyWorkerUid = await lookupAppUserIdForPersonnelId(workerId)
+    notifyWorkerUid = workerId ? await lookupAppUserIdForPersonnelId(workerId) : null
     if (notifyWorkerUid === access.userId) notifyWorkerUid = null
     if (requestId) {
       const rsPre = await db.collection(REQ).doc(requestId).get()
@@ -510,8 +516,9 @@ export async function POST(req: Request) {
         if (!rsnap.exists) throw new Error('Sol·licitud no trobada.')
         reqData = rsnap.data() as Record<string, unknown>
         const st = String(reqData.status || '')
-        if (st !== 'ready_for_worker_delivery' && st !== 'picked_up') {
-          throw new Error('La sol·licitud ha d’estar en estat «recollit» abans de l’entrega.')
+        const directRrhhDelivery = access.scope === 'full' && st === 'prepared'
+        if (!directRrhhDelivery && st !== 'ready_for_worker_delivery' && st !== 'picked_up') {
+          throw new Error('La sol·licitud ha d’estar preparada abans de l’entrega.')
         }
         const rw = String(reqData.requestedByWorkerId || '').trim()
         if (rw && rw !== workerId) {
@@ -519,41 +526,58 @@ export async function POST(req: Request) {
         }
       }
 
-      const hadStockReservation = false
+      const requestStatusBeforeDelivery = String(reqData?.status || '')
+      const directRrhhDelivery = access.scope === 'full' && requestStatusBeforeDelivery === 'prepared'
+      const preparedQtyByProduct = directRrhhDelivery && reqData
+        ? aggregateQuantities(linesFromRequestSnapshot(reqData))
+        : new Map<string, number>()
+      const hadStockReservation =
+        directRrhhDelivery &&
+        (reqData as { preparedWithStockReservation?: boolean } | null)?.preparedWithStockReservation !== false
       const movementMeta = new Map<string, { nextReserved: number; reservedDelta: number }>()
-      for (const [productId, qty] of qtyByProduct) {
+      const stockProductIds = new Set<string>([
+        ...qtyByProduct.keys(),
+        ...preparedQtyByProduct.keys(),
+      ])
+      for (const productId of stockProductIds) {
+        const qty = qtyByProduct.get(productId) || 0
+        const preparedQty = preparedQtyByProduct.get(productId) || 0
         const pref = db.collection(PROD).doc(productId)
         const psnap = await tx.get(pref)
         if (!psnap.exists) throw new Error(`Producte no trobat: ${productId}`)
         const { onHand, reserved } = readProduct(psnap.data() as Record<string, unknown>)
         if (onHand < qty) throw new Error('Estoc insuficient per completar l’entrega.')
-        const nextReserved =
-          requestId && hadStockReservation ? Math.max(0, reserved - qty) : reserved
-        if (requestId && hadStockReservation && reserved < qty) {
+        const nextReserved = hadStockReservation ? Math.max(0, reserved - preparedQty) : reserved
+        if (hadStockReservation && reserved < preparedQty) {
           throw new Error(`Reserva insuficient per al producte ${productId}.`)
+        }
+        const freeAvailable = Math.max(0, onHand - reserved)
+        if (directRrhhDelivery && hadStockReservation && qty > preparedQty + freeAvailable) {
+          throw new Error(`Estoc disponible insuficient per al producte ${productId}.`)
         }
         movementMeta.set(productId, {
           nextReserved,
-          reservedDelta: hadStockReservation ? -qty : 0,
+          reservedDelta: hadStockReservation ? -preparedQty : 0,
         })
         tx.update(pref, {
-          quantityOnHand: onHand - qty,
-          quantityReserved: nextReserved,
+          quantityOnHand: directRrhhDelivery || !requestId ? onHand - qty : onHand,
+          quantityReserved: directRrhhDelivery ? nextReserved : reserved,
           updatedAt: now,
         })
-        if (requestId) {
-          tx.update(pref, {
-            quantityOnHand: onHand,
-            quantityReserved: reserved,
-            updatedAt: now,
-          })
-        }
       }
 
       const isWorkerSelfSignedDelivery =
         applyingWorkerLinkedDeliveryRules && !isWorkerSelfDispute && Boolean(sig)
       const deliveryPayload: Record<string, unknown> = {
         workerId,
+        destinationType: isEventDelivery ? 'event' : 'worker',
+        eventId: isEventDelivery ? String(requestPreData?.eventId || '') || null : null,
+        eventName: isEventDelivery ? String(requestPreData?.eventName || '') || null : null,
+        eventCode: isEventDelivery ? String(requestPreData?.eventCode || '') || null : null,
+        eventDate: isEventDelivery ? String(requestPreData?.eventDate || '') || null : null,
+        eventLocation: isEventDelivery ? String(requestPreData?.eventLocation || '') || null : null,
+        returnRequired: isEventDelivery,
+        returnedAt: null,
         lines,
         /** Snapshot del que constava a la sol·licitud en registrar l’entrega (pot diferir de `lines`). */
         requestedLines: requestId && reqData ? linesFromRequestSnapshot(reqData) : null,
@@ -569,7 +593,7 @@ export async function POST(req: Request) {
         createdByUserId: access.userId,
         createdAt: now,
         /** Si el treballador té usuari d’app, ha de confirmar recepció després del registre del responsable. */
-        workerReceiptAckExpected: isWorkerSelfDispute ? true : Boolean(notifyWorkerUid),
+        workerReceiptAckExpected: isEventDelivery ? false : isWorkerSelfDispute ? true : Boolean(notifyWorkerUid),
         /** Signatura del propi treballador: una sola passada (sense pas de confirmació pendent). */
         workerReceiptAckAt: isWorkerSelfSignedDelivery ? now : null,
         workerReceiptAckByUserId: isWorkerSelfSignedDelivery ? access.userId : null,
@@ -591,6 +615,11 @@ export async function POST(req: Request) {
               },
             ]
           : [],
+        requestStatusBeforeDelivery: requestId ? requestStatusBeforeDelivery : null,
+        stockDeductedAtDelivery: directRrhhDelivery || !requestId,
+        releasedReservationLines: hadStockReservation
+          ? [...preparedQtyByProduct].map(([productId, quantity]) => ({ productId, quantity }))
+          : null,
       }
 
       tx.set(deliveryRef, deliveryPayload)
@@ -600,13 +629,14 @@ export async function POST(req: Request) {
           ? String((reqData as { requestingDepartment?: string }).requestingDepartment || '').trim()
           : ''
 
-      for (const [productId, qty] of qtyByProduct) {
+      for (const productId of stockProductIds) {
+        const qty = qtyByProduct.get(productId) || 0
         const meta = movementMeta.get(productId)
         if (!meta) throw new Error(`Moviment sense metadades: ${productId}`)
         const mref = db.collection(MOV).doc()
         tx.set(mref, {
           productId,
-          quantityDelta: requestId ? 0 : -qty,
+          quantityDelta: directRrhhDelivery || !requestId ? -qty : 0,
           reason: 'delivery',
           reference: deliveryStockMovementReferenceFromDocId(mref.id),
           notes: `Entrega ${deliveryRecordReferenceFromDocId(deliveryRef.id)} · treballador ${workerId}`,
@@ -627,7 +657,9 @@ export async function POST(req: Request) {
           fulfillmentDeliveryId: deliveryRef.id,
           updatedAt: now,
         }
-        if (needsWorkerAppAck) {
+        if (isEventDelivery) {
+          reqUpdate.status = 'awaiting_return'
+        } else if (needsWorkerAppAck) {
           reqUpdate.status = 'fulfilled'
         } else {
           reqUpdate.status = 'receipt_confirmed'
@@ -670,7 +702,9 @@ export async function POST(req: Request) {
           requestData.createdByUserId ||
           ''
       ).trim()
-      const workerName = String((wsnap.data() as { name?: string }).name || '').trim()
+      const workerName = String(
+        (wsnap?.data() as { name?: string } | undefined)?.name || ''
+      ).trim()
       if (responsibleUid) {
         await notifyRobaResponsibleDeliveryDispute({
           targetUserId: responsibleUid,

@@ -188,8 +188,12 @@ export function CompresPanel() {
 
   return (
     <div className="space-y-6 w-full">
-      <div className="rounded-xl border border-border bg-card p-4 sm:p-5 space-y-4 w-full">
-        <h2 className="font-semibold text-base">Sol·licitud a Compres</h2>
+      <div className="rounded-2xl border border-slate-200 bg-card p-4 shadow-sm sm:p-6 space-y-5 w-full dark:border-slate-800">
+        <div>
+          <p className="text-xs font-bold uppercase tracking-[0.16em] text-indigo-600 dark:text-indigo-300">Aprovisionament</p>
+          <h2 className="mt-1 text-xl font-bold tracking-tight sm:text-2xl">Sol·licitud a Compres</h2>
+          <p className="mt-1 text-sm text-muted-foreground">Agrupa les necessitats per proveïdor i envia la petició des d’un únic espai.</p>
+        </div>
 
         <div className="rounded-lg border border-indigo-200/60 dark:border-indigo-900/50 bg-indigo-50/40 dark:bg-indigo-950/20 px-3 py-3 sm:px-4 space-y-3">
           {purchaseContext && purchaseContext.alertsAtOrBelowMin > 0 ? (

@@ -37,12 +37,19 @@ export async function adminDeleteDeliveryTransaction(
     if (!dsnap.exists) throw new Error('No trobat')
 
     const cur = dsnap.data() as Record<string, unknown>
+    if (cur.returnedAt != null) {
+      throw new Error('No es pot eliminar una entrega d’esdeveniment que ja ha estat retornada.')
+    }
     const lines = linesFromStoredDelivery(cur)
     if (lines.length === 0) {
       throw new Error('L entrega no te linies valides.')
     }
 
     const qtyByProduct = aggregateQuantities(lines)
+    const releasedReservationLines = linesFromRequestSnapshot({
+      lines: Array.isArray(cur.releasedReservationLines) ? cur.releasedReservationLines : [],
+    } as Record<string, unknown>)
+    const releasedReservedByProduct = aggregateQuantities(releasedReservationLines)
     const requestId = String(cur.requestId || '').trim()
 
     let requestData: Record<string, unknown> | null = null
@@ -58,6 +65,7 @@ export async function adminDeleteDeliveryTransaction(
         throw new Error('La sollicitud ja no esta vinculada a aquesta entrega.')
       }
       restoreReserved =
+        releasedReservationLines.length > 0 ||
         (requestData as { preparedWithStockReservation?: boolean }).preparedWithStockReservation !== false
     }
 
@@ -75,14 +83,20 @@ export async function adminDeleteDeliveryTransaction(
       }
     }
 
-    for (const [productId, qty] of qtyByProduct) {
+    const productIds = new Set<string>([
+      ...qtyByProduct.keys(),
+      ...releasedReservedByProduct.keys(),
+    ])
+    for (const productId of productIds) {
+      const qty = qtyByProduct.get(productId) || 0
+      const reservationQty = releasedReservedByProduct.get(productId) ?? qty
       const pref = db.collection(PROD).doc(productId)
       const psnap = await tx.get(pref)
       if (!psnap.exists) throw new Error(`Producte no trobat: ${productId}`)
       const pdata = psnap.data() as Record<string, unknown>
       const onHand = Number((pdata as { quantityOnHand?: number }).quantityOnHand ?? 0)
       const reserved = Number((pdata as { quantityReserved?: number }).quantityReserved ?? 0)
-      const nextRes = requestId && restoreReserved ? reserved + qty : reserved
+      const nextRes = requestId && restoreReserved ? reserved + reservationQty : reserved
       tx.update(pref, {
         quantityOnHand: onHand + qty,
         quantityReserved: nextRes,
@@ -99,7 +113,7 @@ export async function adminDeleteDeliveryTransaction(
         deliveryId,
         createdByUserId: adminUserId,
         createdAt: now,
-        quantityReservedDelta: restoreReserved ? qty : 0,
+        quantityReservedDelta: restoreReserved ? reservationQty : 0,
         productReservedAfter: nextRes,
         requestingDepartment: delReqDept || null,
         workerDepartment: workerDeptDel,
@@ -108,7 +122,8 @@ export async function adminDeleteDeliveryTransaction(
 
     if (reqRef && requestData) {
       tx.update(reqRef, {
-        status: 'ready_for_worker_delivery',
+        status:
+          String(cur.requestStatusBeforeDelivery || '').trim() || 'ready_for_worker_delivery',
         fulfilledAt: null,
         fulfillmentDeliveryId: null,
         receiptConfirmedAt: null,

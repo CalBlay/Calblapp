@@ -26,6 +26,8 @@ export const ROBA_REQUEST_STATUS_LABEL: Record<string, string> = {
   picked_up: 'Recollida pendent entrega',
   fulfilled: 'Lliurada',
   receipt_confirmed: 'Confirmada',
+  awaiting_return: 'Pendent de retorn',
+  returned: 'Retornada',
   cancelled: 'Cancel·lada',
   draft: 'Esborrany',
   approved: 'Aprovada',

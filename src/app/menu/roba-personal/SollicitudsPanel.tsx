@@ -73,6 +73,15 @@ import { getRobaOperationalNextAction } from './robaRequestExperience'
 
 type SollicitudsPanelMode = 'requests' | 'prepare' | 'pickup'
 
+type RobaEventOption = {
+  id: string
+  name?: string
+  summary?: string
+  eventCode?: string
+  start?: string
+  location?: string
+}
+
 const REQUEST_ACTIVE_STATUSES = [
   'submitted',
   'sent_to_rrhh',
@@ -123,9 +132,12 @@ export function SollicitudsPanel({
   const [selectedBatchRequestIds, setSelectedBatchRequestIds] = useState<string[]>([])
   const [products, setProducts] = useState<ProductRow[]>([])
   const [workers, setWorkers] = useState<WorkerRow[]>([])
+  const [eventOptions, setEventOptions] = useState<RobaEventOption[]>([])
   const [selectedRequestId, setSelectedRequestId] = useState('')
   const [dept, setDept] = useState<DepartmentId>(DEPARTMENTS[0])
   const [workerId, setWorkerId] = useState('')
+  const [destinationType, setDestinationType] = useState<'worker' | 'event'>('worker')
+  const [eventId, setEventId] = useState('')
   const [requestNotes, setRequestNotes] = useState('')
   const [lines, setLines] = useState<{ productId: string; qty: string }[]>([
     { productId: '', qty: '1' },
@@ -156,6 +168,7 @@ export function SollicitudsPanel({
     (session?.user as { robaWorkerDeptNorm?: string | null })?.robaWorkerDeptNorm || ''
   ).trim()
   const isRobaWorkerSelf = Boolean(robaLinkedPersonnelId) && !isRobaAdminOrRrhh && !isDeptLeadLimited
+  const [newRequestCollapsed, setNewRequestCollapsed] = useState(!isRobaWorkerSelf)
   const sessionDeptLabel = String(
     (session?.user as { department?: string })?.department || ''
   ).trim()
@@ -208,6 +221,11 @@ export function SollicitudsPanel({
     return '—'
   }, [workers, workerId, isRobaWorkerSelf, sessionUserName])
 
+  const selectedEvent = useMemo(
+    () => eventOptions.find((event) => event.id === eventId) ?? null,
+    [eventOptions, eventId]
+  )
+
   useEffect(() => {
     setWorkerId((id) => {
       if (!id) return id
@@ -259,6 +277,11 @@ export function SollicitudsPanel({
   const [pickupDate, setPickupDate] = useState('')
   const [prepareMessage, setPrepareMessage] = useState('')
   const [prepareWithoutStock, setPrepareWithoutStock] = useState(false)
+  const [inlinePrepareRequestId, setInlinePrepareRequestId] = useState('')
+  const [inlinePrepareLines, setInlinePrepareLines] = useState<
+    { productId: string; qty: string }[]
+  >([])
+  const [inlinePrepareBusyId, setInlinePrepareBusyId] = useState('')
   const [directPreparePickupDate, setDirectPreparePickupDate] = useState('')
   const [directPrepareMessage, setDirectPrepareMessage] = useState('')
   const [directPrepareWithoutStock, setDirectPrepareWithoutStock] = useState(false)
@@ -358,7 +381,7 @@ export function SollicitudsPanel({
     setContent(robaFiltersSlidePanel)
   }, [filtersSlideOpen, robaFiltersSlidePanel, setContent])
 
-  const openPrepare = (r: RequestRow) => {
+  const _openPrepare = (r: RequestRow) => {
     setPrepareRequestId(r.id)
     setPrepareSummary(r)
     setPrepareLines(
@@ -402,7 +425,15 @@ export function SollicitudsPanel({
   const load = useCallback(async () => {
     setLoadError(null)
     try {
-      const [r, d, p, w, pref] = await Promise.all([
+      const eventFrom = new Date()
+      eventFrom.setDate(eventFrom.getDate() - 7)
+      const eventTo = new Date()
+      eventTo.setFullYear(eventTo.getFullYear() + 1)
+      const eventQuery = new URLSearchParams({
+        from: eventFrom.toISOString().slice(0, 10),
+        to: eventTo.toISOString().slice(0, 10),
+      })
+      const [r, d, p, w, pref, eventPayload] = await Promise.all([
         api<RequestRow[]>('/api/roba-personal/requests'),
         api<DeliveryRow[]>('/api/roba-personal/deliveries'),
         api<ProductRow[]>('/api/roba-personal/products'),
@@ -410,11 +441,15 @@ export function SollicitudsPanel({
         isRobaWorkerSelf
           ? Promise.resolve({ savedEmail: '' })
           : api<{ savedEmail?: string }>('/api/roba-personal/rrhh-email-preference').catch(() => ({ savedEmail: '' })),
+        isRobaWorkerSelf
+          ? Promise.resolve({ events: [] as RobaEventOption[] })
+          : api<{ events?: RobaEventOption[] }>(`/api/events?${eventQuery.toString()}`).catch(() => ({ events: [] })),
       ])
       setRows(r)
       setDeliveries(d)
       setProducts(p.filter((x) => x.isActive !== false))
       setWorkers(w.filter((x) => x.isActive !== false))
+      setEventOptions(Array.isArray(eventPayload.events) ? eventPayload.events : [])
       setSendToRrhhSavedEmail(String(pref.savedEmail || '').trim())
       onOperationalSummaryChange?.(buildRobaOperationalSummary(r, d))
     } catch (e: unknown) {
@@ -433,6 +468,66 @@ export function SollicitudsPanel({
   useEffect(() => {
     void load()
   }, [load])
+
+  const startInlinePrepareEdit = (request: RequestRow) => {
+    setInlinePrepareRequestId(request.id)
+    setInlinePrepareLines(
+      (request.lines || []).map((line) => ({
+        productId: line.productId,
+        qty: String(line.quantity),
+      }))
+    )
+  }
+
+  const markRequestPrepared = async (
+    request: RequestRow,
+    editedLines?: { productId: string; qty: string }[]
+  ) => {
+    const sourceLines = editedLines ?? (request.lines || []).map((line) => ({
+      productId: line.productId,
+      qty: String(line.quantity),
+    }))
+    const payloadLines = sourceLines
+      .map((line) => ({
+        productId: String(line.productId || '').trim(),
+        quantity: Number(String(line.qty ?? '').replace(',', '.').trim()),
+      }))
+      .filter((line) => line.productId && Number.isFinite(line.quantity) && line.quantity > 0)
+    if (payloadLines.length === 0) {
+      toast({
+        title: 'Falten línies vàlides',
+        description: 'Cal almenys un article amb una quantitat superior a zero.',
+        variant: 'destructive',
+      })
+      return
+    }
+
+    const tomorrow = new Date()
+    tomorrow.setDate(tomorrow.getDate() + 1)
+    setInlinePrepareBusyId(request.id)
+    try {
+      await api(`/api/roba-personal/requests/${request.id}`, {
+        method: 'PATCH',
+        body: JSON.stringify({
+          status: 'prepared',
+          pickupDate: tomorrow.toISOString().slice(0, 10),
+          lines: payloadLines,
+        }),
+      })
+      toast({ title: 'Sol·licitud marcada com a preparada' })
+      setInlinePrepareRequestId('')
+      setInlinePrepareLines([])
+      await load()
+    } catch (error: unknown) {
+      toast({
+        title: 'No s’ha pogut preparar la sol·licitud',
+        description: error instanceof Error ? error.message : String(error),
+        variant: 'destructive',
+      })
+    } finally {
+      setInlinePrepareBusyId('')
+    }
+  }
 
   const confirmPrepare = async () => {
     if (!pickupDate.trim() || !prepareRequestId) return
@@ -735,6 +830,8 @@ export function SollicitudsPanel({
 
     if (isRobaWorkerSelf && robaLinkedPersonnelId) setWorkerId(robaLinkedPersonnelId)
     else setWorkerId('')
+    setDestinationType('worker')
+    setEventId('')
     setRequestNotes('')
     setLines([{ productId: '', qty: '1' }])
   }, [
@@ -778,6 +875,8 @@ export function SollicitudsPanel({
     setSelectedRequestId(request.id)
     setDept(request.requestingDepartment as DepartmentId)
     setWorkerId(String(request.requestedByWorkerId || '').trim())
+    setDestinationType(request.destinationType === 'event' ? 'event' : 'worker')
+    setEventId(String(request.eventId || '').trim())
     setRequestNotes(String(request.notes || '').trim())
     setLines(
       (request.lines || []).length > 0
@@ -799,12 +898,16 @@ export function SollicitudsPanel({
 
   const crear = async () => {
     const effectiveWorkerId = isRobaWorkerSelf ? robaLinkedPersonnelId : workerId.trim()
-    if (!effectiveWorkerId) {
+    if (destinationType === 'worker' && !effectiveWorkerId) {
       toast({
         title: 'Trieu el treballador',
         description: 'Cal indicar per a qui és la sol·licitud.',
         variant: 'destructive',
       })
+      return
+    }
+    if (destinationType === 'event' && !selectedEvent) {
+      toast({ title: 'Trieu l’esdeveniment', variant: 'destructive' })
       return
     }
     const payloadLines = lines
@@ -827,7 +930,13 @@ export function SollicitudsPanel({
         method: 'POST',
         body: JSON.stringify({
           requestingDepartment: dept,
-          requestedByWorkerId: effectiveWorkerId,
+          destinationType,
+          requestedByWorkerId: destinationType === 'worker' ? effectiveWorkerId : undefined,
+          eventId: destinationType === 'event' ? selectedEvent?.id : undefined,
+          eventName: destinationType === 'event' ? selectedEvent?.name || selectedEvent?.summary : undefined,
+          eventCode: destinationType === 'event' ? selectedEvent?.eventCode : undefined,
+          eventDate: destinationType === 'event' ? selectedEvent?.start : undefined,
+          eventLocation: destinationType === 'event' ? selectedEvent?.location : undefined,
           lines: payloadLines,
           notes: requestNotes.trim() || undefined,
         }),
@@ -835,6 +944,7 @@ export function SollicitudsPanel({
       toast({ title: 'Sol·licitud creada' })
       setLines([{ productId: '', qty: '1' }])
       setRequestNotes('')
+      setEventId('')
       void load()
     } catch (e: unknown) {
       toast({
@@ -1043,7 +1153,12 @@ export function SollicitudsPanel({
       }
       if (listFilterDept && r.requestingDepartment !== listFilterDept) return false
       if (listFilterStatus && r.status !== listFilterStatus) return false
-      if (isPrepareMode && r.status !== 'sent_to_rrhh') return false
+      if (
+        isPrepareMode &&
+        r.status !== 'submitted' &&
+        r.status !== 'sent_to_rrhh' &&
+        !(isRobaAdminOrRrhh && r.status === 'prepared')
+      ) return false
       if (isRequestsMode && !REQUEST_VISIBLE_STATUSES.includes(r.status as (typeof REQUEST_VISIBLE_STATUSES)[number])) {
         return false
       }
@@ -1056,7 +1171,7 @@ export function SollicitudsPanel({
       const q = normalizeSolicFilter(listSearch)
       if (q) {
         const wname =
-          r.requestedByWorkerName?.trim() ||
+          r.eventName?.trim() || r.requestedByWorkerName?.trim() ||
           (r.requestedByWorkerId ? workers.find((w) => w.id === r.requestedByWorkerId)?.name : '') ||
           ''
         const hay = [
@@ -1082,6 +1197,7 @@ export function SollicitudsPanel({
     isPickupMode,
     isPrepareMode,
     isRequestsMode,
+    isRobaAdminOrRrhh,
     listSearch,
     workers,
     prodLabel,
@@ -1171,7 +1287,7 @@ export function SollicitudsPanel({
           Sol·licitant: String(r.createdByUserName || '').trim(),
           Departament: r.requestingDepartment,
           Treballador:
-            r.requestedByWorkerName?.trim() ||
+            r.eventName?.trim() || r.requestedByWorkerName?.trim() ||
             (r.requestedByWorkerId
               ? workers.find((w) => w.id === r.requestedByWorkerId)?.name ?? ''
               : ''),
@@ -1204,7 +1320,7 @@ export function SollicitudsPanel({
       await exportRequestReceiptsPdf(
         filteredListRows.map((r) => {
           const workerName =
-            r.requestedByWorkerName?.trim() ||
+            r.eventName?.trim() || r.requestedByWorkerName?.trim() ||
             (r.requestedByWorkerId
               ? workers.find((w) => w.id === r.requestedByWorkerId)?.name ?? ''
               : '') ||
@@ -1245,11 +1361,17 @@ export function SollicitudsPanel({
   useRegisterModuleExportMenu(sollicitudsExportMenuItems)
 
   return (
-    <div className="space-y-6 w-full">
+    <div className="space-y-2 w-full">
       {isRequestsMode ? (
-      <div className="rounded-xl border border-border bg-card p-4 sm:p-5 space-y-4 w-full">
+      <div className="rounded-lg border border-border bg-card px-3 py-2 space-y-3 w-full">
+        <button
+          type="button"
+          className="flex h-8 w-full items-center justify-between gap-3 text-left"
+          onClick={() => setNewRequestCollapsed((current) => !current)}
+          aria-expanded={!newRequestCollapsed}
+        >
         <div>
-          <h2 className="font-semibold text-base">
+          <h2 className="font-semibold text-sm">
             {isRobaWorkerSelf ? 'Demanar roba' : 'Nova sol·licitud'}
           </h2>
           {isRobaWorkerSelf ? (
@@ -1258,6 +1380,33 @@ export function SollicitudsPanel({
             </p>
           ) : null}
         </div>
+          <ChevronDown
+            className={cn(
+              'h-5 w-5 shrink-0 text-muted-foreground transition-transform',
+              !newRequestCollapsed && 'rotate-180'
+            )}
+          />
+        </button>
+        {!newRequestCollapsed ? (
+        <>
+        {!isRobaWorkerSelf ? (
+          <div className="inline-flex w-fit rounded-lg border border-border bg-muted/40 p-1">
+            <button
+              type="button"
+              className={cn('rounded-md px-3 py-1.5 text-sm font-medium', destinationType === 'worker' ? 'bg-background text-foreground shadow-sm' : 'text-muted-foreground')}
+              onClick={() => setDestinationType('worker')}
+            >
+              Treballador
+            </button>
+            <button
+              type="button"
+              className={cn('rounded-md px-3 py-1.5 text-sm font-medium', destinationType === 'event' ? 'bg-background text-foreground shadow-sm' : 'text-muted-foreground')}
+              onClick={() => setDestinationType('event')}
+            >
+              Esdeveniment
+            </button>
+          </div>
+        ) : null}
         <div className="rounded-lg border border-indigo-200/60 dark:border-indigo-900/50 bg-indigo-50/40 dark:bg-indigo-950/20 px-3 py-3 sm:px-4 min-w-0">
           {lines.map((ln, i) => (
             <div
@@ -1302,9 +1451,23 @@ export function SollicitudsPanel({
               {i === 0 ? (
                 <div className="space-y-1 min-w-0">
                   <Label htmlFor="sol-worker" className="text-xs text-muted-foreground">
-                    Treballador
+                    {destinationType === 'event' ? 'Esdeveniment' : 'Treballador'}
                   </Label>
-                  {isRobaWorkerSelf ? (
+                  {destinationType === 'event' ? (
+                    <select
+                      id="sol-worker"
+                      className="flex h-9 w-full rounded-md border border-input bg-background px-2 text-sm min-w-0"
+                      value={eventId}
+                      onChange={(e) => setEventId(e.target.value)}
+                    >
+                      <option value="">— Trieu l’esdeveniment —</option>
+                      {eventOptions.map((event) => (
+                        <option key={event.id} value={event.id}>
+                          {[event.eventCode, event.name || event.summary, event.start?.slice(0, 10)].filter(Boolean).join(' · ')}
+                        </option>
+                      ))}
+                    </select>
+                  ) : isRobaWorkerSelf ? (
                     <div
                       id="sol-worker"
                       className="flex h-9 w-full items-center rounded-md border border-input bg-muted/50 px-3 text-sm text-foreground"
@@ -1411,6 +1574,8 @@ export function SollicitudsPanel({
             Enviar sol·licitud
           </Button>
         </div>
+        </>
+        ) : null}
       </div>
       ) : null}
 
@@ -1627,8 +1792,8 @@ export function SollicitudsPanel({
         </div>
       ) : null}
 
-      <div className="rounded-xl border border-border bg-card p-4 sm:p-5 space-y-4 w-full">
-        <h2 className="font-semibold text-base">
+      <div className="rounded-xl border border-indigo-200/70 bg-card p-2 shadow-sm sm:p-3 space-y-2 w-full dark:border-indigo-900/60">
+        <h2 className="px-1 text-lg font-bold tracking-tight">
           {isPrepareMode
             ? 'Sol·licituds per preparar'
             : isPickupMode
@@ -1637,7 +1802,7 @@ export function SollicitudsPanel({
                 ? 'La meva roba'
                 : 'Sol·licituds'}
         </h2>
-        <CorporateFiltersShell showHeader={false} variant="toolbar" className="mb-3 border-0 shadow-none">
+        <CorporateFiltersShell showHeader={false} variant="toolbar" className="mb-0 min-h-10 border-0 bg-transparent p-0 shadow-none">
           <SmartFilters
             modeDefault="week"
             modeOptions={['week', 'day', 'range']}
@@ -1654,7 +1819,7 @@ export function SollicitudsPanel({
             initialEnd={listRangeEnd}
           />
           <CorporateFilterSearch
-            className="min-w-[12rem] max-w-md flex-1 basis-[14rem]"
+            className="min-w-[14rem] max-w-md flex-1 basis-[18rem]"
             placeholder="Cercar ref., nom, producte…"
             value={listSearch}
             onChange={(e) => setListSearch(e.target.value)}
@@ -1667,7 +1832,7 @@ export function SollicitudsPanel({
           />
         </CorporateFiltersShell>
 
-        <p className="text-xs text-muted-foreground">
+        <p className="sr-only">
           Les tasques pendents es mostren sempre. El període només limita l'històric tancat.
         </p>
 
@@ -1745,9 +1910,9 @@ export function SollicitudsPanel({
                 }
               />
             ) : (
-            <div className="overflow-x-auto rounded-2xl border border-border shadow-sm bg-card">
+            <div className="h-[calc(100dvh-14rem)] min-h-[30rem] overflow-auto rounded-xl border border-border bg-card shadow-sm [&_tbody_td]:px-3 [&_tbody_td]:py-2.5 [&_thead_th]:h-10 [&_thead_th]:px-3 [&_thead_th]:text-xs">
             <Table>
-              <TableHeader>
+              <TableHeader className="sticky top-0 z-40 shadow-sm">
                 <TableRow className="bg-gradient-to-r from-emerald-50 to-emerald-100 dark:from-emerald-950/40 dark:to-emerald-900/30 text-emerald-900 dark:text-emerald-100 text-sm">
                   {isPickupMode ? (
                     <TableHead className={cn(taulaThText, 'w-[52px] py-2 text-center')}>
@@ -1783,7 +1948,7 @@ export function SollicitudsPanel({
                   </TableHead>
                   <TableHead className={cn(taulaThText, 'py-2')}>Estat</TableHead>
                   <TableHead className={cn(taulaThText, 'whitespace-nowrap w-[1%] py-2')}>Ref.</TableHead>
-                  <TableHead className={cn(taulaThText, 'w-[320px] py-2')}>Accions</TableHead>
+                  <TableHead className={cn(taulaThText, 'min-w-[380px] py-2')}>Accions</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -1828,7 +1993,7 @@ export function SollicitudsPanel({
                           id={`roba-req-${r.id}`}
                           onClick={() => fillFormFromRequest(r)}
                           className={cn(
-                            'cursor-pointer text-xs sm:text-sm hover:bg-emerald-50/60 dark:hover:bg-emerald-950/25 transition-colors',
+                            'cursor-pointer text-sm sm:text-base hover:bg-emerald-50/70 dark:hover:bg-emerald-950/25 transition-colors',
                             hid ? 'bg-indigo-500/10 ring-1 ring-indigo-400/40' : undefined,
                             selectedRequestId === r.id ? 'bg-emerald-50 dark:bg-emerald-950/20' : undefined
                           )}
@@ -1851,7 +2016,7 @@ export function SollicitudsPanel({
                           ) : null}
                           <TableCell
                             className={cn(
-                              'text-sm align-top max-w-[9rem] sticky left-0 z-20 bg-card',
+                              'text-base font-medium align-top max-w-[12rem] sticky left-0 z-20 bg-card',
                               hid ? 'bg-indigo-500/10' : selectedRequestId === r.id ? 'bg-emerald-50 dark:bg-emerald-950/20' : 'bg-card'
                             )}
                           >
@@ -1859,16 +2024,93 @@ export function SollicitudsPanel({
                               {requester}
                             </span>
                           </TableCell>
-                          <TableCell className="text-sm align-top">{r.requestingDepartment}</TableCell>
-                          <TableCell className="text-sm align-top max-w-[10rem]">
+                          <TableCell className="text-base align-top">{r.requestingDepartment}</TableCell>
+                          <TableCell className="text-base font-medium align-top max-w-[13rem]">
                             <span className="line-clamp-2">
-                              {r.requestedByWorkerName?.trim() ||
+                              {r.eventName?.trim() || r.requestedByWorkerName?.trim() ||
                                 (r.requestedByWorkerId
                                   ? workers.find((w) => w.id === r.requestedByWorkerId)?.name ?? '—'
                                   : '—')}
                             </span>
                           </TableCell>
-                          <TableCell className="text-xs align-top max-w-[16rem]">
+                          <TableCell
+                            className="text-sm align-top min-w-[22rem] max-w-[34rem]"
+                            onClick={(event) => {
+                              if (inlinePrepareRequestId === r.id) event.stopPropagation()
+                            }}
+                          >
+                            {inlinePrepareRequestId === r.id ? (
+                              <div className="space-y-2">
+                                {inlinePrepareLines.map((line, index) => (
+                                  <div
+                                    key={`inline-prepare-${r.id}-${index}`}
+                                    className="grid grid-cols-[minmax(16rem,1fr)_5.5rem_auto] items-end gap-2"
+                                  >
+                                    <ProductSearchCombobox
+                                      products={products}
+                                      value={line.productId}
+                                      onChange={(productId) =>
+                                        setInlinePrepareLines((current) =>
+                                          current.map((item, itemIndex) =>
+                                            itemIndex === index ? { ...item, productId } : item
+                                          )
+                                        )
+                                      }
+                                      placeholder="Cercar article..."
+                                      showStockHint
+                                      variant="list"
+                                      className="h-10 text-sm"
+                                    />
+                                    <Input
+                                      type="number"
+                                      min={1}
+                                      className="h-10 text-base"
+                                      value={line.qty}
+                                      aria-label="Quantitat"
+                                      onChange={(event) => {
+                                        const qty = event.target.value
+                                        setInlinePrepareLines((current) =>
+                                          current.map((item, itemIndex) =>
+                                            itemIndex === index ? { ...item, qty } : item
+                                          )
+                                        )
+                                      }}
+                                    />
+                                    <Button
+                                      type="button"
+                                      variant="ghost"
+                                      size="icon"
+                                      className="h-10 w-10 text-destructive"
+                                      disabled={inlinePrepareLines.length <= 1}
+                                      aria-label="Eliminar línia"
+                                      onClick={() =>
+                                        setInlinePrepareLines((current) =>
+                                          current.length <= 1
+                                            ? current
+                                            : current.filter((_, itemIndex) => itemIndex !== index)
+                                        )
+                                      }
+                                    >
+                                      <Trash2 className="h-3.5 w-3.5" />
+                                    </Button>
+                                  </div>
+                                ))}
+                                <Button
+                                  type="button"
+                                  variant="outline"
+                                  size="sm"
+                                  className="h-9 text-sm"
+                                  onClick={() =>
+                                    setInlinePrepareLines((current) => [
+                                      ...current,
+                                      { productId: '', qty: '1' },
+                                    ])
+                                  }
+                                >
+                                  + Article
+                                </Button>
+                              </div>
+                            ) : (
                             <ul className="space-y-1 list-none pl-0 m-0">
                               {(r.lines || []).map((l, idx) => {
                                 const reqQ =
@@ -1896,14 +2138,15 @@ export function SollicitudsPanel({
                                 )
                               })}
                             </ul>
+                            )}
                           </TableCell>
-                          <TableCell className="text-sm align-top text-right font-medium tabular-nums whitespace-nowrap">
+                          <TableCell className="text-base align-top text-right font-semibold tabular-nums whitespace-nowrap">
                             {requestedTotal}
                           </TableCell>
-                          <TableCell className="text-sm align-top text-right font-medium tabular-nums whitespace-nowrap">
+                          <TableCell className="text-base align-top text-right font-semibold tabular-nums whitespace-nowrap">
                             {displayPreparedTotal}
                           </TableCell>
-                          <TableCell className="text-sm align-top min-w-[7rem]">
+                          <TableCell className="text-base align-top min-w-[10rem]">
                             <span className="font-medium">
                               {ROBA_REQUEST_STATUS_LABEL[r.status] || r.status}
                             </span>
@@ -1936,17 +2179,76 @@ export function SollicitudsPanel({
                           <TableCell className="align-top text-[10px] text-muted-foreground font-mono whitespace-nowrap pt-2.5">
                             {r.reference ?? `S-${r.id}`}
                           </TableCell>
-                          <TableCell className="align-top min-w-[320px]" onClick={(e) => e.stopPropagation()}>
+                          <TableCell className="align-top min-w-[380px]" onClick={(e) => e.stopPropagation()}>
                             <div className="flex flex-wrap items-start gap-2">
-                              {isPrepareMode && r.status === 'sent_to_rrhh' && isRobaAdminOrRrhh ? (
+                              {(isRequestsMode || isPrepareMode) &&
+                              (r.status === 'submitted' || r.status === 'sent_to_rrhh') &&
+                              isRobaAdminOrRrhh ? (
+                                inlinePrepareRequestId === r.id ? (
+                                  <>
+                                    <Button
+                                      type="button"
+                                      variant="default"
+                                      size="sm"
+                                      className="h-8 px-3 text-xs font-semibold"
+                                      disabled={inlinePrepareBusyId === r.id}
+                                      onClick={() => void markRequestPrepared(r, inlinePrepareLines)}
+                                    >
+                                      {inlinePrepareBusyId === r.id
+                                        ? 'Desant...'
+                                        : 'Desar i marcar preparada'}
+                                    </Button>
+                                    <Button
+                                      type="button"
+                                      variant="outline"
+                                      size="sm"
+                                      className="h-8 px-3 text-xs"
+                                      disabled={inlinePrepareBusyId === r.id}
+                                      onClick={() => {
+                                        setInlinePrepareRequestId('')
+                                        setInlinePrepareLines([])
+                                      }}
+                                    >
+                                      Cancel·lar edició
+                                    </Button>
+                                  </>
+                                ) : (
+                                  <>
+                                    <Button
+                                      type="button"
+                                      variant="default"
+                                      size="sm"
+                                      className="h-8 px-3 text-xs font-semibold"
+                                      disabled={inlinePrepareBusyId === r.id}
+                                      onClick={() => void markRequestPrepared(r)}
+                                    >
+                                      {inlinePrepareBusyId === r.id ? 'Marcant...' : 'Marcar preparada'}
+                                    </Button>
+                                    <Button
+                                      type="button"
+                                      variant="outline"
+                                      size="sm"
+                                      className="h-8 px-3 text-xs"
+                                      onClick={() => startInlinePrepareEdit(r)}
+                                    >
+                                      Modificar
+                                    </Button>
+                                  </>
+                                )
+                              ) : null}
+                              {isPrepareMode && r.status === 'prepared' && isRobaAdminOrRrhh ? (
                                 <Button
                                   type="button"
-                                  variant="secondary"
+                                  variant="default"
                                   size="sm"
-                                  className="h-8 text-xs"
-                                  onClick={() => openPrepare(r)}
+                                  className="h-8 px-3 text-xs font-semibold"
+                                  onClick={() =>
+                                    router.replace(
+                                      `/menu/roba-personal?tab=entregues&requestId=${encodeURIComponent(r.id)}`
+                                    )
+                                  }
                                 >
-                                  Preparat (RRHH)
+                                  Entregar
                                 </Button>
                               ) : null}
                               {isPickupMode && canEditRequestQuantitiesClient(r) ? (
@@ -2201,10 +2503,10 @@ export function SollicitudsPanel({
       <Dialog open={prepareOpen} onOpenChange={setPrepareOpen}>
         <DialogContent className="sm:max-w-lg max-h-[min(90vh,720px)] flex flex-col gap-0 p-0">
           <DialogHeader className="px-6 pt-6 pb-3 space-y-1 shrink-0">
-            <DialogTitle>Marca com a preparat (RRHH)</DialogTitle>
+            <DialogTitle>Preparar sol·licitud (RRHH)</DialogTitle>
             <p className="text-xs text-muted-foreground font-normal leading-relaxed">
-              Ajusteu les quantitats si cal; es reservarà estoc segons el que confirmeu. Avisos i calendari segons la
-              data i nota de sota.
+              Podeu modificar els articles, les quantitats i afegir o eliminar línies. Es reservarà estoc segons el
+              material que confirmeu.
             </p>
           </DialogHeader>
           <div className="px-6 pb-4 space-y-4 overflow-y-auto min-h-0 flex-1">
@@ -2346,7 +2648,7 @@ export function SollicitudsPanel({
               Tanca
             </Button>
             <Button type="button" onClick={() => void confirmPrepare()}>
-              Confirmar preparació
+              Marcar com a preparada
             </Button>
           </DialogFooter>
         </DialogContent>

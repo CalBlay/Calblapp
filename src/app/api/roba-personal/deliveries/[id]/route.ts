@@ -528,6 +528,81 @@ export async function PATCH(
     )
   }
 
+  if (body.action === 'confirmEventReturn') {
+    if (access.scope !== 'full' && access.scope !== 'deptLead') {
+      return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
+    }
+    const dref = db.collection(DEL).doc(id)
+    const now = FieldValue.serverTimestamp()
+    if (access.scope === 'deptLead') {
+      const deliverySnap = await dref.get()
+      if (!deliverySnap.exists) return NextResponse.json({ error: 'Entrega no trobada.' }, { status: 404 })
+      const requestId = String((deliverySnap.data() as Record<string, unknown>).requestId || '').trim()
+      const requestSnap = requestId ? await db.collection(REQ).doc(requestId).get() : null
+      const requestDepartment = requestSnap?.exists
+        ? String((requestSnap.data() as { requestingDepartment?: string }).requestingDepartment || '')
+        : ''
+      if (!departmentsInSameRobaScope(requestDepartment, access.leadDeptNorm)) {
+        return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
+      }
+    }
+    try {
+      await db.runTransaction(async (tx) => {
+        const dsnap = await tx.get(dref)
+        if (!dsnap.exists) throw new Error('Entrega no trobada.')
+        const delivery = dsnap.data() as Record<string, unknown>
+        if (delivery.destinationType !== 'event' || delivery.returnRequired !== true) {
+          throw new Error('Aquesta entrega no correspon a un préstec d’esdeveniment.')
+        }
+        if (delivery.returnedAt != null) throw new Error('Aquest material ja consta com a retornat.')
+        const lines = linesFromStoredDelivery(delivery)
+        if (lines.length === 0) throw new Error('L’entrega no té línies vàlides.')
+        const quantities = aggregateQuantities(lines)
+        const requestId = String(delivery.requestId || '').trim()
+        for (const [productId, quantity] of quantities) {
+          const pref = db.collection(PROD).doc(productId)
+          const psnap = await tx.get(pref)
+          if (!psnap.exists) throw new Error(`Producte no trobat: ${productId}`)
+          const onHand = Number((psnap.data() as { quantityOnHand?: number }).quantityOnHand ?? 0)
+          tx.update(pref, { quantityOnHand: onHand + quantity, updatedAt: now })
+          const mref = db.collection(MOV).doc()
+          tx.set(mref, {
+            productId,
+            quantityDelta: quantity,
+            reason: 'event_return',
+            reference: deliveryStockMovementReferenceFromDocId(mref.id),
+            notes: `Retorn esdeveniment ${String(delivery.eventName || delivery.eventCode || id)}`,
+            deliveryId: id,
+            requestId: requestId || null,
+            createdByUserId: access.userId,
+            createdAt: now,
+            requestingDepartment: String(delivery.requestingDepartment || '') || null,
+          })
+        }
+        tx.update(dref, {
+          returnedAt: now,
+          returnedByUserId: access.userId,
+          returnedLines: lines,
+          updatedAt: now,
+        })
+        if (requestId) {
+          tx.update(db.collection(REQ).doc(requestId), {
+            status: 'returned',
+            returnedAt: now,
+            updatedAt: now,
+          })
+        }
+      })
+    } catch (error: unknown) {
+      return NextResponse.json(
+        { error: error instanceof Error ? error.message : String(error) },
+        { status: 400 }
+      )
+    }
+    const next = await dref.get()
+    return NextResponse.json(serializeFirestoreDoc(next.id, next.data() as Record<string, unknown>))
+  }
+
   if (access.scope === 'workerSelf') {
     return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
   }

@@ -205,6 +205,12 @@ export async function POST(req: Request) {
     lines?: Array<{ productId?: string; quantity?: number; notes?: string }>
     status?: string
     requestedByWorkerId?: string
+    destinationType?: 'worker' | 'event'
+    eventId?: string
+    eventName?: string
+    eventCode?: string
+    eventDate?: string
+    eventLocation?: string
     notes?: string
   }
   const requestingDepartment = String(body.requestingDepartment || '').trim()
@@ -221,6 +227,19 @@ export async function POST(req: Request) {
     }
   }
 
+  const destinationType = body.destinationType === 'event' ? 'event' : 'worker'
+  if (destinationType === 'event' && auth.access.scope === 'workerSelf') {
+    return NextResponse.json(
+      { error: 'Les sol·licituds per esdeveniment les ha de fer un responsable de roba.' },
+      { status: 403 }
+    )
+  }
+  const eventId = String(body.eventId || '').trim()
+  const eventName = String(body.eventName || '').trim()
+  if (destinationType === 'event' && (!eventId || !eventName)) {
+    return NextResponse.json({ error: 'Cal triar l’esdeveniment.' }, { status: 400 })
+  }
+
   let requestedByWorkerId = String(body.requestedByWorkerId || '').trim()
   if (auth.access.scope === 'workerSelf') {
     requestedByWorkerId = auth.access.linkedPersonnelId
@@ -231,20 +250,24 @@ export async function POST(req: Request) {
       )
     }
   }
-  if (!requestedByWorkerId) {
+  if (destinationType === 'worker' && !requestedByWorkerId) {
     return NextResponse.json({ error: 'Cal triar el treballador.' }, { status: 400 })
   }
   if (auth.access.scope === 'workerSelf' && requestedByWorkerId !== auth.access.linkedPersonnelId) {
     return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
   }
-  const workerSnap = await db.collection(DOTACIO_COLLECTIONS.workers).doc(requestedByWorkerId).get()
-  if (!workerSnap.exists) {
+  const workerSnap = requestedByWorkerId
+    ? await db.collection(DOTACIO_COLLECTIONS.workers).doc(requestedByWorkerId).get()
+    : null
+  if (destinationType === 'worker' && !workerSnap?.exists) {
     return NextResponse.json({ error: 'Treballador no trobat.' }, { status: 400 })
   }
-  const wdata = workerSnap.data() as { name?: string; department?: string }
+  const wdata = workerSnap?.exists
+    ? workerSnap.data() as { name?: string; department?: string }
+    : null
   const requestedByWorkerName = String(wdata?.name || '').trim()
   const workerDept = String(wdata?.department || '').trim()
-  if (auth.access.scope === 'deptLead') {
+  if (auth.access.scope === 'deptLead' && destinationType === 'worker') {
     if (!departmentsInSameRobaScope(workerDept, auth.access.leadDeptNorm)) {
       return NextResponse.json(
         { error: 'El treballador no pertany al vostre departament.' },
@@ -328,8 +351,14 @@ export async function POST(req: Request) {
     originalRequestedLines: lines,
     lines,
     status: String(body.status || 'submitted').trim() || 'submitted',
-    requestedByWorkerId,
-    requestedByWorkerName: requestedByWorkerName || null,
+    destinationType,
+    requestedByWorkerId: destinationType === 'worker' ? requestedByWorkerId : null,
+    requestedByWorkerName: destinationType === 'worker' ? requestedByWorkerName || null : null,
+    eventId: destinationType === 'event' ? eventId : null,
+    eventName: destinationType === 'event' ? eventName : null,
+    eventCode: destinationType === 'event' ? String(body.eventCode || '').trim() || null : null,
+    eventDate: destinationType === 'event' ? String(body.eventDate || '').trim() || null : null,
+    eventLocation: destinationType === 'event' ? String(body.eventLocation || '').trim() || null : null,
     createdByUserId: auth.access.userId,
     createdByUserName: createdByUserName || null,
     notes: String(body.notes || '').trim() || null,
@@ -345,7 +374,7 @@ export async function POST(req: Request) {
         requestId: reqRef.id,
         reference: requestReferenceFromDocId(reqRef.id),
         requestingDepartment,
-        requestedByWorkerName: requestedByWorkerName || 'Sense nom',
+        requestedByWorkerName: destinationType === 'event' ? eventName : requestedByWorkerName || 'Sense nom',
         lineCount: lines.length,
         lines: lines.map((l) => ({ productId: l.productId, quantity: l.quantity })),
         createdByUserName: createdByUserName || null,

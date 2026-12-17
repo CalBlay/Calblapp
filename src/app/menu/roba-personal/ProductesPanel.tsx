@@ -27,7 +27,7 @@ import { exportRowsToPdf, exportRowsToXlsx, robaExportFilename } from '@/lib/rob
 import { taulaContentidorScroll, taulaThText } from '@/lib/taules'
 import { cn } from '@/lib/utils'
 import { useRegisterModuleExportMenu } from '@/components/export/ModuleExportMenuContext'
-import { ChevronDown, Pencil, Ruler, Search, Tags, Trash2, X } from 'lucide-react'
+import { ArrowDown, ArrowUp, ArrowUpDown, ChevronDown, Pencil, Ruler, Search, Tags, Trash2, X } from 'lucide-react'
 import {
   defaultRobaSizeOptions,
   robaSizesForFamily,
@@ -96,6 +96,22 @@ type SizeProfile = {
   isActive?: boolean
 }
 
+type ProductSortKey =
+  | 'code'
+  | 'name'
+  | 'size'
+  | 'sizeProfile'
+  | 'grup'
+  | 'familia'
+  | 'subfamilia'
+  | 'departments'
+  | 'supplier'
+  | 'supplierSku'
+  | 'magatzem'
+  | 'quantityOnHand'
+  | 'minStock'
+  | 'isActive'
+
 function uniqSorted(values: string[]): string[] {
   return [...new Set(values.map((s) => s.trim()).filter(Boolean))].sort((a, b) =>
     a.localeCompare(b, 'ca', { sensitivity: 'base' })
@@ -161,8 +177,17 @@ export function ProductesPanel() {
   const [editId, setEditId] = useState('')
   const [selectedMissingSizes, setSelectedMissingSizes] = useState<string[]>([])
   const [newProductOpen, setNewProductOpen] = useState(false)
-  const [activeProductsOpen, setActiveProductsOpen] = useState(false)
+  const [activeProductsOpen, setActiveProductsOpen] = useState(true)
   const [productSearch, setProductSearch] = useState('')
+  const [productFilterDepartment, setProductFilterDepartment] = useState('')
+  const [productFilterFamily, setProductFilterFamily] = useState('')
+  const [productFilterSupplier, setProductFilterSupplier] = useState('')
+  const [productFilterWarehouse, setProductFilterWarehouse] = useState('')
+  const [productFilterActive, setProductFilterActive] = useState('')
+  const [productSort, setProductSort] = useState<{ key: ProductSortKey; direction: 'asc' | 'desc' }>({
+    key: 'code',
+    direction: 'asc',
+  })
   const [sizeSettingsOpen, setSizeSettingsOpen] = useState(false)
   const [sizeFamilyId, setSizeFamilyId] = useState('')
   const [familyDefaultProfileId, setFamilyDefaultProfileId] = useState('')
@@ -921,11 +946,30 @@ export function ProductesPanel() {
     return list
   }, [rows])
 
+  const productFilterOptions = useMemo(() => ({
+    families: uniqSorted(rows.map((row) => String(row.familia || ''))),
+    suppliers: uniqSorted(rows.map((row) => String(row.supplier || ''))),
+    warehouses: uniqSorted(
+      rows.map((row) => String(row.magatzem || DEFAULT_DOTACIO_MAGATZEM))
+    ),
+  }), [rows])
+
   const filteredProductesTaula = useMemo(() => {
     const tokens = foldProductSearch(productSearch).split(/\s+/).filter(Boolean)
-    if (tokens.length === 0) return productesTaula
-
-    return productesTaula.filter((product) => {
+    const filtered = productesTaula.filter((product) => {
+      if (
+        productFilterDepartment &&
+        !(product.departments || []).includes(productFilterDepartment)
+      ) return false
+      if (productFilterFamily && String(product.familia || '') !== productFilterFamily) return false
+      if (productFilterSupplier && String(product.supplier || '') !== productFilterSupplier) return false
+      if (
+        productFilterWarehouse &&
+        String(product.magatzem || DEFAULT_DOTACIO_MAGATZEM) !== productFilterWarehouse
+      ) return false
+      if (productFilterActive === 'active' && product.isActive === false) return false
+      if (productFilterActive === 'inactive' && product.isActive !== false) return false
+      if (tokens.length === 0) return true
       const profile = sizeProfileNameById.get(product.sizeProfileId || '') || 'heretat'
       const activeLabel = product.isActive === false ? 'inactiu desactivat' : 'actiu'
       const searchable = foldProductSearch(
@@ -948,7 +992,68 @@ export function ProductesPanel() {
       )
       return tokens.every((token) => searchable.includes(token))
     })
-  }, [productSearch, productesTaula, sizeProfileNameById])
+
+    const valueFor = (product: (typeof rows)[number]): string | number => {
+      switch (productSort.key) {
+        case 'sizeProfile': return sizeProfileNameById.get(product.sizeProfileId || '') || 'Heretat'
+        case 'departments': return (product.departments || []).join(', ')
+        case 'magatzem': return product.magatzem || DEFAULT_DOTACIO_MAGATZEM
+        case 'quantityOnHand': return Number(product.quantityOnHand ?? 0)
+        case 'minStock': return Number(product.minStock ?? -1)
+        case 'isActive': return product.isActive === false ? 0 : 1
+        default: return String(product[productSort.key] ?? '')
+      }
+    }
+    filtered.sort((a, b) => {
+      const av = valueFor(a)
+      const bv = valueFor(b)
+      const comparison = typeof av === 'number' && typeof bv === 'number'
+        ? av - bv
+        : String(av).localeCompare(String(bv), 'ca', { numeric: true, sensitivity: 'base' })
+      return productSort.direction === 'asc' ? comparison : -comparison
+    })
+    return filtered
+  }, [
+    productSearch,
+    productesTaula,
+    sizeProfileNameById,
+    productFilterDepartment,
+    productFilterFamily,
+    productFilterSupplier,
+    productFilterWarehouse,
+    productFilterActive,
+    productSort,
+  ])
+
+  const toggleProductSort = (key: ProductSortKey) => {
+    setProductSort((current) => ({
+      key,
+      direction: current.key === key && current.direction === 'asc' ? 'desc' : 'asc',
+    }))
+  }
+
+  const sortableProductHead = (
+    key: ProductSortKey,
+    label: string,
+    className?: string
+  ) => {
+    const active = productSort.key === key
+    const Icon = active
+      ? productSort.direction === 'asc' ? ArrowUp : ArrowDown
+      : ArrowUpDown
+    return (
+      <TableHead className={cn(taulaThText, className)} aria-sort={active ? (productSort.direction === 'asc' ? 'ascending' : 'descending') : 'none'}>
+        <button
+          type="button"
+          className={cn('inline-flex w-full items-center gap-1.5 whitespace-nowrap font-semibold hover:text-indigo-700 dark:hover:text-indigo-300', className?.includes('text-right') && 'justify-end', className?.includes('text-center') && 'justify-center')}
+          onClick={() => toggleProductSort(key)}
+        >
+          {label}
+          <Icon className={cn('h-3.5 w-3.5 shrink-0', !active && 'opacity-40')} aria-hidden />
+        </button>
+      </TableHead>
+    )
+  }
 
   const buildProductExportRows = useCallback(
     () =>
@@ -1009,7 +1114,7 @@ export function ProductesPanel() {
 
   return (
     <div className="space-y-6 w-full">
-      <div className="rounded-xl border border-border bg-card p-4 sm:p-5 space-y-4 w-full">
+      <div className="rounded-2xl border border-slate-200 bg-card p-4 sm:p-6 space-y-5 w-full dark:border-slate-800">
         <button
           type="button"
           className="flex w-full items-center justify-between gap-3 text-left"
@@ -1609,7 +1714,10 @@ export function ProductesPanel() {
           onClick={() => setActiveProductsOpen((open) => !open)}
           aria-expanded={activeProductsOpen}
         >
-          <h2 className="font-semibold text-base">Productes actius</h2>
+          <div>
+            <h2 className="text-xl font-bold tracking-tight sm:text-2xl">Catàleg de productes</h2>
+            <p className="mt-1 text-sm text-muted-foreground">Articles, talles, proveïdors i disponibilitat operativa.</p>
+          </div>
           <ChevronDown
             className={cn(
               'h-4 w-4 shrink-0 text-muted-foreground transition-transform',
@@ -1655,24 +1763,98 @@ export function ProductesPanel() {
             {filteredProductesTaula.length} de {productesTaula.length} productes
           </p>
         </div>
-        <div className={taulaContentidorScroll}>
+        <div className="flex flex-wrap items-center gap-2 rounded-xl border border-border bg-muted/25 p-2">
+          <select
+            className="h-9 min-w-[9rem] rounded-md border border-input bg-background px-2 text-sm"
+            value={productFilterActive}
+            onChange={(event) => setProductFilterActive(event.target.value)}
+            aria-label="Filtrar per estat"
+          >
+            <option value="">Tots els estats</option>
+            <option value="active">Actius</option>
+            <option value="inactive">Inactius</option>
+          </select>
+          <select
+            className="h-9 min-w-[11rem] rounded-md border border-input bg-background px-2 text-sm"
+            value={productFilterDepartment}
+            onChange={(event) => setProductFilterDepartment(event.target.value)}
+            aria-label="Filtrar per departament"
+          >
+            <option value="">Tots els departaments</option>
+            {ROBA_PRODUCT_DEPARTMENTS.map((department) => (
+              <option key={department} value={department}>{department}</option>
+            ))}
+          </select>
+          <select
+            className="h-9 min-w-[11rem] rounded-md border border-input bg-background px-2 text-sm"
+            value={productFilterFamily}
+            onChange={(event) => setProductFilterFamily(event.target.value)}
+            aria-label="Filtrar per família"
+          >
+            <option value="">Totes les famílies</option>
+            {productFilterOptions.families.map((family) => (
+              <option key={family} value={family}>{family}</option>
+            ))}
+          </select>
+          <select
+            className="h-9 min-w-[11rem] rounded-md border border-input bg-background px-2 text-sm"
+            value={productFilterSupplier}
+            onChange={(event) => setProductFilterSupplier(event.target.value)}
+            aria-label="Filtrar per proveïdor"
+          >
+            <option value="">Tots els proveïdors</option>
+            {productFilterOptions.suppliers.map((supplier) => (
+              <option key={supplier} value={supplier}>{supplier}</option>
+            ))}
+          </select>
+          <select
+            className="h-9 min-w-[11rem] rounded-md border border-input bg-background px-2 text-sm"
+            value={productFilterWarehouse}
+            onChange={(event) => setProductFilterWarehouse(event.target.value)}
+            aria-label="Filtrar per magatzem"
+          >
+            <option value="">Tots els magatzems</option>
+            {productFilterOptions.warehouses.map((warehouse) => (
+              <option key={warehouse} value={warehouse}>{warehouse}</option>
+            ))}
+          </select>
+          {(productSearch || productFilterActive || productFilterDepartment || productFilterFamily || productFilterSupplier || productFilterWarehouse) ? (
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              className="h-9"
+              onClick={() => {
+                setProductSearch('')
+                setProductFilterActive('')
+                setProductFilterDepartment('')
+                setProductFilterFamily('')
+                setProductFilterSupplier('')
+                setProductFilterWarehouse('')
+              }}
+            >
+              Netejar filtres
+            </Button>
+          ) : null}
+        </div>
+        <div className={cn(taulaContentidorScroll, 'max-h-[calc(100vh-18rem)] min-h-[26rem] overflow-auto rounded-2xl border-2 [&_tbody_td]:px-3 [&_tbody_td]:py-3.5 [&_thead_th]:h-12 [&_thead_th]:px-3')}>
           <Table>
-            <TableHeader>
+            <TableHeader className="sticky top-0 z-30 bg-card shadow-sm">
               <TableRow>
-                <TableHead className={cn(taulaThText, 'whitespace-nowrap')}>Codi</TableHead>
-                <TableHead className={taulaThText}>Nom</TableHead>
-                <TableHead className={taulaThText}>Talla</TableHead>
-                <TableHead className={taulaThText}>Perfil talles</TableHead>
-                <TableHead className={taulaThText}>Grup</TableHead>
-                <TableHead className={taulaThText}>Família</TableHead>
-                <TableHead className={taulaThText}>Subfam.</TableHead>
-                <TableHead className={cn(taulaThText, 'min-w-[140px]')}>Dept.</TableHead>
-                <TableHead className={taulaThText}>Proveïdor</TableHead>
-                <TableHead className={cn(taulaThText, 'whitespace-nowrap')}>Codi proveïdor</TableHead>
-                <TableHead className={taulaThText}>Magatzem</TableHead>
-                <TableHead className={cn(taulaThText, 'text-right')}>Estoc</TableHead>
-                <TableHead className={cn(taulaThText, 'text-right whitespace-nowrap')}>Estoc mín.</TableHead>
-                <TableHead className={cn(taulaThText, 'text-center w-[4.5rem]')}>Actiu</TableHead>
+                {sortableProductHead('code', 'Codi')}
+                {sortableProductHead('name', 'Nom')}
+                {sortableProductHead('size', 'Talla')}
+                {sortableProductHead('sizeProfile', 'Perfil talles')}
+                {sortableProductHead('grup', 'Grup')}
+                {sortableProductHead('familia', 'Família')}
+                {sortableProductHead('subfamilia', 'Subfam.')}
+                {sortableProductHead('departments', 'Dept.', 'min-w-[140px]')}
+                {sortableProductHead('supplier', 'Proveïdor')}
+                {sortableProductHead('supplierSku', 'Codi proveïdor')}
+                {sortableProductHead('magatzem', 'Magatzem')}
+                {sortableProductHead('quantityOnHand', 'Estoc', 'text-right')}
+                {sortableProductHead('minStock', 'Estoc mín.', 'text-right')}
+                {sortableProductHead('isActive', 'Actiu', 'text-center w-[5.5rem]')}
                 <TableHead className={cn(taulaThText, 'text-center w-[5rem]')}>Accions</TableHead>
               </TableRow>
             </TableHeader>
@@ -1716,7 +1898,7 @@ export function ProductesPanel() {
                       }}
                     >
                       <TableCell className="font-mono text-xs whitespace-nowrap">{r.code}</TableCell>
-                      <TableCell className="text-sm max-w-[220px]">{r.name}</TableCell>
+                      <TableCell className="text-base font-medium max-w-[280px]">{r.name}</TableCell>
                       <TableCell className="text-sm font-medium">{r.size?.trim() || '—'}</TableCell>
                       <TableCell className="text-xs text-muted-foreground">
                         {sizeProfileNameById.get(r.sizeProfileId || '') || 'Heretat'}

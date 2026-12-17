@@ -97,6 +97,12 @@ export type RequestRow = {
   requestingDepartmentNorm?: string
   requestedByWorkerId?: string
   requestedByWorkerName?: string
+  destinationType?: 'worker' | 'event'
+  eventId?: string | null
+  eventName?: string | null
+  eventCode?: string | null
+  eventDate?: string | null
+  eventLocation?: string | null
   createdByUserId?: string
   createdByUserName?: string | null
   pickupDate?: string
@@ -113,6 +119,15 @@ export type DeliveryRow = {
   id: string
   reference?: string
   workerId: string
+  destinationType?: 'worker' | 'event'
+  eventId?: string | null
+  eventName?: string | null
+  eventCode?: string | null
+  eventDate?: string | null
+  eventLocation?: string | null
+  returnRequired?: boolean
+  returnedAt?: string | null
+  returnedByUserId?: string | null
   lines: { productId: string; quantity: number }[]
   requestedLines?: { productId: string; quantity: number; notes?: string }[] | null
   deliveredAt?: string

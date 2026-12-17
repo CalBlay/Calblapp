@@ -98,6 +98,7 @@ export function EntreguesPanel({
   const [linkReqDraft, setLinkReqDraft] = useState<Record<string, string>>({})
   const [busyEntrega, setBusyEntrega] = useState(false)
   const [deleteBusyId, setDeleteBusyId] = useState<string | null>(null)
+  const [returnBusyId, setReturnBusyId] = useState<string | null>(null)
   const [purgeAllDeliveriesBusy, setPurgeAllDeliveriesBusy] = useState(false)
   const [applyLinkedBusy, setApplyLinkedBusy] = useState(false)
   const [correctTarget, setCorrectTarget] = useState<DeliveryRow | null>(null)
@@ -521,13 +522,15 @@ export function EntreguesPanel({
 
   const applyLinkedRequestToForm = async () => {
     if (!linkedRequest?.lines?.length) return
-    if (linkedRequest.status !== 'ready_for_worker_delivery' && linkedRequest.status !== 'picked_up') {
+    if (
+      linkedRequest.status !== 'prepared' &&
+      linkedRequest.status !== 'ready_for_worker_delivery' &&
+      linkedRequest.status !== 'picked_up'
+    ) {
       toast({
         title: 'Sollicitud no valida',
         description:
-          linkedRequest.status === 'prepared'
-            ? 'La sollicitud encara no consta com a recollida pel departament.'
-            : "Aquesta sollicitud no admet registrar una entrega des d'aqui.",
+          "Aquesta sollicitud no admet registrar una entrega des d'aqui.",
         variant: 'destructive',
       })
       return
@@ -581,7 +584,8 @@ export function EntreguesPanel({
       .map((l) => ({ productId: l.productId, quantity: Number(l.qty) }))
       .filter((l) => l.productId && Number.isFinite(l.quantity) && l.quantity > 0)
 
-    if (!workerId) {
+    const isEventRequest = linkedRequest?.destinationType === 'event'
+    if (!workerId && !isEventRequest) {
       toast({ title: 'Falta el treballador de la sol·licitud', variant: 'destructive' })
       return
     }
@@ -598,7 +602,7 @@ export function EntreguesPanel({
     }
 
     const payload: Record<string, unknown> = {
-      workerId,
+      workerId: isEventRequest ? '' : workerId,
       lines: parsedLines,
       requestId: effectiveRequestId,
     }
@@ -681,6 +685,28 @@ export function EntreguesPanel({
       })
     } finally {
       setDeleteBusyId(null)
+    }
+  }
+
+  const confirmEventReturn = async (delivery: DeliveryRow) => {
+    const label = delivery.eventName || delivery.eventCode || delivery.reference || delivery.id
+    if (!window.confirm(`Confirmes que s’ha retornat tot el material de l’esdeveniment?\n\n${label}`)) return
+    setReturnBusyId(delivery.id)
+    try {
+      await api(`/api/roba-personal/deliveries/${delivery.id}`, {
+        method: 'PATCH',
+        body: JSON.stringify({ action: 'confirmEventReturn' }),
+      })
+      toast({ title: 'Retorn registrat', description: 'El material torna a estar disponible a l’estoc.' })
+      void load()
+    } catch (error: unknown) {
+      toast({
+        title: 'No s’ha pogut registrar el retorn',
+        description: error instanceof Error ? error.message : String(error),
+        variant: 'destructive',
+      })
+    } finally {
+      setReturnBusyId(null)
     }
   }
 
@@ -1151,8 +1177,12 @@ export function EntreguesPanel({
       ) : null}
 
       {!isRobaWorkerSelf && !selectedDelivery ? (
-        <div className="rounded-xl border border-border bg-card p-4 sm:p-5 space-y-4 w-full">
-          <h2 className="font-semibold text-base">Nova entrega</h2>
+        <div className="rounded-2xl border-2 border-indigo-200/70 bg-card p-4 shadow-md sm:p-6 space-y-5 w-full dark:border-indigo-900/60">
+          <div>
+            <p className="text-xs font-bold uppercase tracking-[0.16em] text-indigo-600 dark:text-indigo-300">Pas final</p>
+            <h2 className="mt-1 text-xl font-bold tracking-tight sm:text-2xl">Registrar entrega</h2>
+            <p className="mt-1 text-sm text-muted-foreground">Comprova el material, recull la signatura i tanca la sol·licitud.</p>
+          </div>
           {linkedRequest ? (
             <div className="rounded-lg border border-amber-200/80 bg-amber-50/70 px-3 py-2.5 text-sm dark:bg-amber-950/25 dark:border-amber-900/50">
               <p className="font-medium text-amber-950 dark:text-amber-100">
@@ -1162,8 +1192,8 @@ export function EntreguesPanel({
                 {linkedRequest.requestingDepartment}
               </p>
               <p className="text-xs font-medium text-amber-950 dark:text-amber-100 mt-1">
-                Treballador:{' '}
-                {linkedRequest.requestedByWorkerName?.trim() ||
+                {linkedRequest.destinationType === 'event' ? 'Esdeveniment' : 'Treballador'}:{' '}
+                {linkedRequest.eventName?.trim() || linkedRequest.requestedByWorkerName?.trim() ||
                   (linkedRequest.requestedByWorkerId
                     ? workerLabel(linkedRequest.requestedByWorkerId)
                     : '-')}
@@ -1182,10 +1212,10 @@ export function EntreguesPanel({
               ) : null}
               {linkedRequest.status === 'prepared' ? (
                 <p className="mt-2 text-xs text-amber-900/85 dark:text-amber-200/90">
-                  La roba encara no consta com a recollida pel departament. Feu aquest pas a la pestanya Recollides.
+                  La sol·licitud està preparada i ja es pot entregar.
                 </p>
               ) : null}
-              {linkedRequest.status === 'ready_for_worker_delivery' || linkedRequest.status === 'picked_up' ? (
+              {linkedRequest.status === 'prepared' || linkedRequest.status === 'ready_for_worker_delivery' || linkedRequest.status === 'picked_up' ? (
                 <Button
                   type="button"
                   size="sm"
@@ -1212,16 +1242,15 @@ export function EntreguesPanel({
             <div className="rounded-lg border border-destructive/40 bg-destructive/10 px-3 py-2.5 text-sm text-destructive">
               <p className="font-medium">Aquesta sollicitud no es pot vincular a una entrega nova.</p>
               <p className="text-xs mt-1 opacity-90">
-                Cal una sollicitud recollida pel departament. Si encara està preparada, passeu abans per Recollides.
-                Si ja consta com a lliurada o confirmada, reviseu l'historial
+                Cal una sol·licitud preparada. Si ja consta com a lliurada o confirmada, reviseu l'historial
                 d'entregues.
               </p>
             </div>
           ) : null}
           {!linkedRequest ? (
             <div className="rounded-lg border border-border bg-muted/30 px-3 py-2.5 text-sm text-muted-foreground">
-              L&apos;entrega es registra a partir d&apos;una sol·licitud ja recollida. Accediu-hi des de
-              `Recollides` o des de l&apos;avís corresponent.
+              L&apos;entrega es registra a partir d&apos;una sol·licitud preparada. Accediu-hi des de
+              la pestanya `Preparació`.
             </div>
           ) : null}
           <div className="grid gap-4 xl:grid-cols-[minmax(0,1.55fr)_minmax(17rem,0.85fr)] xl:items-start">
@@ -1241,7 +1270,9 @@ export function EntreguesPanel({
                       Treballador
                     </Label>
                     <div className="flex h-9 w-full items-center rounded-md border border-input bg-background px-3 text-sm min-w-0">
-                      {workerNameOnly(workerId)}
+                      {linkedRequest?.destinationType === 'event'
+                        ? linkedRequest.eventName || '-'
+                        : workerNameOnly(workerId)}
                     </div>
                   </div>
                 ) : (
@@ -1308,10 +1339,11 @@ export function EntreguesPanel({
             <Button
               type="button"
               disabled={
-                !workerId ||
+                (!workerId && linkedRequest?.destinationType !== 'event') ||
                 busyEntrega ||
                 !effectiveRequestId ||
                 linkedRequest == null ||
+                linkedRequest.status !== 'prepared' &&
                 linkedRequest.status !== 'ready_for_worker_delivery' &&
                 linkedRequest.status !== 'picked_up'
               }
@@ -1323,11 +1355,11 @@ export function EntreguesPanel({
         </div>
       ) : null}
 
-      <div className="rounded-xl border border-border bg-card p-4 sm:p-5 space-y-4 w-full">
-        <h2 className="font-semibold text-base">
+      <div className="rounded-2xl border border-slate-200 bg-card p-4 sm:p-6 space-y-5 w-full dark:border-slate-800">
+        <h2 className="text-xl font-bold tracking-tight sm:text-2xl">
           {isRobaLinkedWorkerUi && isRobaWorkerSelf ? "Històric d'entregues" : 'Entregues'}
         </h2>
-        <CorporateFiltersShell showHeader={false} variant="toolbar" className="mb-3 border-0 shadow-none">
+        <CorporateFiltersShell showHeader={false} variant="toolbar" className="mb-3 border-0 bg-muted/25 p-3 shadow-none">
           <SmartFilters
             modeDefault="week"
             modeOptions={['week', 'day', 'range']}
@@ -1408,9 +1440,9 @@ export function EntreguesPanel({
             Cap entrega en aquest periode o amb aquests filtres.
           </p>
         ) : (
-          <div className="overflow-x-auto rounded-2xl border border-border shadow-sm bg-card">
+          <div className="max-h-[calc(100vh-17rem)] min-h-[24rem] overflow-auto rounded-2xl border-2 border-border bg-card shadow-sm [&_tbody_td]:px-4 [&_tbody_td]:py-4 [&_thead_th]:h-12 [&_thead_th]:px-4 [&_thead_th]:text-sm">
             <Table>
-              <TableHeader>
+              <TableHeader className="sticky top-0 z-40 shadow-sm">
                 <TableRow className="bg-gradient-to-r from-emerald-50 to-emerald-100 dark:from-emerald-950/40 dark:to-emerald-900/30 text-emerald-900 dark:text-emerald-100 text-sm">
                   <TableHead
                     className={cn(
@@ -1501,22 +1533,26 @@ export function EntreguesPanel({
                               </span>
                             )}
                           </TableCell>
-                          <TableCell className="text-sm align-top max-w-[9rem] pt-2.5">
+                          <TableCell className="text-base font-medium align-top max-w-[12rem]">
                             <span className="line-clamp-2">
                               {orphan || !reqId ? '-' : preparer || '-'}
                             </span>
                           </TableCell>
-                          <TableCell className="text-sm align-top pt-2.5">{deptCell}</TableCell>
-                          <TableCell className="text-sm align-top max-w-[10rem] pt-2.5">
-                            <span className="line-clamp-2">{workerNameOnly(r.workerId)}</span>
+                          <TableCell className="text-base align-top">{deptCell}</TableCell>
+                          <TableCell className="text-base font-medium align-top max-w-[13rem]">
+                            <span className="line-clamp-2">
+                              {r.destinationType === 'event'
+                                ? r.eventName || r.eventCode || 'Esdeveniment'
+                                : workerNameOnly(r.workerId)}
+                            </span>
                           </TableCell>
-                          <TableCell className="text-xs align-top max-w-[18rem] pt-2.5">
+                          <TableCell className="text-sm align-top max-w-[28rem]">
                             <RobaEntregaProducteColumn lines={r.lines} prodLabel={prodLabel} />
                           </TableCell>
-                          <TableCell className="text-sm align-top text-right font-medium tabular-nums whitespace-nowrap pt-2.5">
+                          <TableCell className="text-base align-top text-right font-semibold tabular-nums whitespace-nowrap">
                             {orphan || !reqId ? '-' : reqUnits}
                           </TableCell>
-                          <TableCell className="text-sm align-top text-right font-medium tabular-nums whitespace-nowrap pt-2.5">
+                          <TableCell className="text-base align-top text-right font-semibold tabular-nums whitespace-nowrap">
                             {delUnits}
                           </TableCell>
                           {isRobaWorkerSelf ? (
@@ -1540,6 +1576,11 @@ export function EntreguesPanel({
                           ) : (
                             <TableCell className="text-sm align-top min-w-[7rem] pt-2.5">
                               <span className="font-medium">{entregaEstatLabelForLead(r)}</span>
+                              {r.destinationType === 'event' ? (
+                                <span className="mt-0.5 block text-[10px] text-muted-foreground">
+                                  {r.returnedAt ? 'Retornada' : 'Pendent de retorn'}
+                                </span>
+                              ) : null}
                               {r.workerReceiptCorrectionOpen ? (
                                 <span className="block text-[10px] text-amber-800 dark:text-amber-200 mt-0.5">
                                   Cal correccio
@@ -1553,6 +1594,18 @@ export function EntreguesPanel({
                               onClick={(e) => e.stopPropagation()}
                             >
                               <div className="flex flex-wrap gap-1">
+                                {r.destinationType === 'event' && r.returnRequired && !r.returnedAt ? (
+                                  <Button
+                                    type="button"
+                                    variant="default"
+                                    size="sm"
+                                    className="h-8 text-xs"
+                                    disabled={returnBusyId === r.id}
+                                    onClick={() => void confirmEventReturn(r)}
+                                  >
+                                    {returnBusyId === r.id ? 'Retornant...' : 'Confirmar retorn'}
+                                  </Button>
+                                ) : null}
                                 {r.workerReceiptCorrectionOpen ? (
                                   <Button
                                     type="button"
