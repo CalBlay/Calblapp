@@ -524,6 +524,7 @@ export default function PlannerTicketModal({
       onReopen={canManagePlannerTickets ? handleReopen : async () => undefined}
       onExternalize={canManagePlannerTickets ? handleExternalize : async () => undefined}
       canResolveInCurrentModule={canManagePlannerTickets}
+      allowActiveReschedule
       resolveArea="manteniment"
       onResolveTicket={canManagePlannerTickets ? handleDirectResolution : undefined}
       destructiveAction={destructiveAction}

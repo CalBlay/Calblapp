@@ -129,6 +129,8 @@ type Props = {
     }
   ) => Promise<void>
   canResolveInCurrentModule?: boolean
+  /** Planner-only: active tickets may change slot without changing status or assignees. */
+  allowActiveReschedule?: boolean
   resolveArea?: 'administracio' | 'manteniment'
   onResolveTicket?: (
     ticket: Ticket,
@@ -213,6 +215,7 @@ export default function AssignTicketModal({
   onReopen,
   onExternalize,
   canResolveInCurrentModule = false,
+  allowActiveReschedule = false,
   resolveArea = 'administracio',
   onResolveTicket,
   onSendToPlanner,
@@ -235,9 +238,11 @@ export default function AssignTicketModal({
   const isPlanningStage =
     ticket.status === 'nou' || ticket.status === 'no_fet' || ticket.status === 'reassignat'
   const isAssignedStage = ticket.status === 'assignat'
+  const isActiveReschedule =
+    allowActiveReschedule && (ticket.status === 'en_curs' || ticket.status === 'espera')
   const canSubmitAssignment =
     !isValidated &&
-    (isPlanningStage || isAssignedStage)
+    (isPlanningStage || isAssignedStage || isActiveReschedule)
   const assignmentBlockedReason =
     !canSubmitAssignment && ticket.assignedToIds && ticket.assignedToIds.length > 0
       ? "Aquest ticket no es pot reassignar mentre està en espera, en curs o fet."
@@ -1061,6 +1066,7 @@ export default function AssignTicketModal({
               <AssignTicketPlanningSection
                 isAssignedStage={isAssignedStage}
                 isValidated={isValidated || planningBlockedByProvider}
+                lockAssignees={isActiveReschedule}
                 assignDate={assignDate}
                 setAssignDate={setAssignDate}
                 assignStartTime={assignStartTime}
@@ -1465,7 +1471,13 @@ export default function AssignTicketModal({
                   disabled={assignBusy || !canSubmitAssignment}
                   className="min-h-[48px] rounded-full bg-emerald-600 px-6 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-60"
                 >
-                  {assignBusy ? 'Guardant...' : isAssignedStage ? 'Reassignar' : 'Assignar'}
+                  {assignBusy
+                    ? 'Guardant...'
+                    : isActiveReschedule
+                      ? 'Reprogramar'
+                      : isAssignedStage
+                        ? 'Reassignar'
+                        : 'Assignar'}
                 </button>
                 {assignmentBlockedReason ? (
                   <p className="text-xs text-slate-500">{assignmentBlockedReason}</p>

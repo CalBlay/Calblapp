@@ -9,6 +9,7 @@ type VehicleTypeOption = { value: string; label: string }
 type Props = {
   isAssignedStage: boolean
   isValidated: boolean
+  lockAssignees?: boolean
   assignDate: string
   setAssignDate: (value: string) => void
   assignStartTime: string
@@ -40,6 +41,7 @@ type Props = {
 export default function AssignTicketPlanningSection({
   isAssignedStage: _isAssignedStage,
   isValidated,
+  lockAssignees = false,
   assignDate,
   setAssignDate,
   assignStartTime,
@@ -175,7 +177,7 @@ export default function AssignTicketPlanningSection({
               max={10}
               className="h-8 w-14 rounded-xl border bg-white px-2.5 text-center text-sm text-slate-700"
               value={workerCount}
-              disabled={isValidated}
+              disabled={isValidated || lockAssignees}
               onChange={(e) => setWorkerCount(Number(e.target.value || 1))}
               onClick={(e) => e.stopPropagation()}
             />
@@ -219,7 +221,7 @@ export default function AssignTicketPlanningSection({
                   <input
                     type="checkbox"
                     checked={!!checked}
-                    disabled={isValidated || !isAvailable}
+                    disabled={isValidated || lockAssignees || !isAvailable}
                     onChange={(e) => {
                       const nextIds = new Set(ticket.assignedToIds || [])
                       if (e.target.checked) {

@@ -35,8 +35,9 @@ import {
 } from '@/lib/spacesHeaderRule'
 import { countSpacesSearchEvents, filterSpacesRows } from '@/lib/spacesSearch'
 import { compareSpaceReservationRows } from '@/lib/spacesReservationSort'
+import SpacesAvailabilityView from '@/components/spaces/SpacesAvailabilityView'
 
-type SpacesViewMode = 'week' | 'month'
+type SpacesViewMode = 'week' | 'month' | 'availability'
 
 const toISODate = (date: Date) =>
   `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(
@@ -89,7 +90,13 @@ const {
   lns,        // âœ… AFEGIT
   loading,
   error,
-} = useSpaces(filters, refreshKey)
+} = useSpaces(
+  {
+    ...filters,
+    view: filters.view === 'availability' ? 'month' : filters.view,
+  },
+  refreshKey
+)
 
   const canCreateManual =
     !permsReady ||
@@ -269,7 +276,11 @@ const {
     <SpacesSectionGate subpath={SPACES_RESERVES_PATH}>
       <ModuleHeader
         title="Espais"
-        subtitle={`Reserves · Disponibilitat ${filters.view === 'month' ? 'mensual' : 'setmanal'} de finques`}
+        subtitle={
+          filters.view === 'availability'
+            ? 'Consulta múltiple de disponibilitat de finques'
+            : `Reserves · Disponibilitat ${filters.view === 'month' ? 'mensual' : 'setmanal'} de finques`
+        }
         actions={
           canPremisses ? (
             <Link
@@ -318,7 +329,21 @@ const {
             >
               Mes
             </button>
+            <button
+              type="button"
+              onClick={() => setView('availability')}
+              className={`min-h-9 flex-1 rounded-md px-3 text-sm font-medium transition sm:flex-none ${
+                filters.view === 'availability'
+                  ? 'bg-white text-slate-900 shadow-sm'
+                  : 'text-slate-600 hover:text-slate-900'
+              }`}
+              aria-pressed={filters.view === 'availability'}
+            >
+              Disponibilitat
+            </button>
           </div>
+
+          {filters.view !== 'availability' ? <>
 
           <div className="flex items-center justify-between gap-2 sm:justify-start sm:gap-3">
             <button
@@ -406,9 +431,10 @@ const {
               }}
             />
           </div>
+          </> : null}
         </CorporateFiltersShell>
 
-        {search.trim() && !loading ? (
+        {filters.view !== 'availability' && search.trim() && !loading ? (
           <div className="mx-2 flex items-center justify-between gap-3 px-1 text-xs text-slate-500 sm:mx-4">
             <span>
               {visibleEventCount === 1
@@ -428,7 +454,7 @@ const {
         {/* â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
              â³ Loading
            â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */}
-        {loading && (
+        {filters.view !== 'availability' && loading && (
           <MotionDiv
             className="mt-10 flex flex-col gap-3 items-center"
             initial={{ opacity: 0.3 }}
@@ -443,7 +469,9 @@ const {
         {/* â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
              ðŸ§© Taula de dades
            â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */}
-        {!loading && (
+        {filters.view === 'availability' ? (
+          <SpacesAvailabilityView />
+        ) : !loading && (
           filters.view === 'month' ? (
             <SpaceMonthView
               data={visibleSpaces}
@@ -474,7 +502,7 @@ const {
           )
         )}
 
-        {!loading && error && (
+        {filters.view !== 'availability' && !loading && error && (
           <div className="mx-4 mt-4 rounded-md border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">
             {error}
           </div>
