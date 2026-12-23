@@ -25,6 +25,7 @@ export interface ZohoDeal {
   Finca_2?: string[] | null
   Espai_2?: string[] | null
   Fecha_del_evento?: string | null
+  Data_opcional?: string | null
   Fecha_y_hora_del_evento?: string | null
   /** Camp Zoho «Hora esdeveniment» (hora sola, p.ex. "12:00 h"). */
   Hora_esdeveniment?: string | null
@@ -103,6 +104,8 @@ export interface NormalizedDeal {
   Data_Tast_Sencer1?: string | null
   DataInici: string | null
   DataFi: string | null
+  DataOpcional?: string | null
+  DataFiOpcional?: string | null
   HoraInici?: string | null
   HoraFi?: string | null
   NumPax: number | string | null

@@ -38,6 +38,7 @@ export interface Deal {
   cancellationReason?: string
   cancellationNoticeSentAt?: string
   sourceEventId?: string
+  isOptionalReservationDate?: boolean
   sourceEventIds?: string[]
   sourceEvents?: Array<{ id: string; name: string; code: string }>
   groupedMenuTasting?: boolean
@@ -269,6 +270,7 @@ export function useCalendarData(filters?: {
               : undefined,
           sourceEventId:
             typeof ev.sourceEventId === 'string' ? ev.sourceEventId : undefined,
+          isOptionalReservationDate: ev.isOptionalReservationDate === true,
           sourceEventIds: Array.isArray(ev.sourceEventIds)
             ? ev.sourceEventIds.map(String).filter(Boolean)
             : undefined,

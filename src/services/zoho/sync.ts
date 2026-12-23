@@ -20,6 +20,7 @@ import { syncFinquesFromDeals } from '@/services/zoho/sync-finques'
 import {
   classifyZohoDealStage,
   isLostZohoStage,
+  isPreReservationStage,
   normalizeZohoDeals,
 } from '@/services/zoho/sync-normalization'
 import { syncServeisFromDeals } from '@/services/zoho/sync-serveis'
@@ -647,6 +648,7 @@ async function buildStageDataToSave({
         NomClient: deal.NomClient,
         Ubicacio: deal.Ubicacio,
         DataInici: deal.DataInici,
+        DataOpcional: deal.DataOpcional,
       },
       manuals
     )
@@ -1002,7 +1004,7 @@ export async function syncZohoDealsToFirestore(options: SyncZohoDealsOptions = {
     attachmentsDeletedFromStorage: 0,
   }
   const baseFields =
-    'id,Deal_Name,Modified_Time,Account_Name,Stage,Tipo_de_lead,Pipeline,Servicio_texto,Men_texto,C_digo,N_mero_de_invitados,N_mero_de_personas_del_evento,Finca_2,Espai_2,Fecha_del_evento,Fecha_y_hora_del_evento,Hora_esdeveniment,Hora_Fi_Boda,Hora_Fi_Evento,Duraci_n_del_evento,Owner,Responsable,Comercial_Interna,Data_i_hora,Ubicaci,Ubicaci_1a_Part,Ubicaci_2a_part,Pax,Data_1_Prova_Men,Auto_data_1a_part,Data_enviament_Forms,Comensals,Data_2a_Part_Tast,Auto_Data_2a_Part,Hora,Observacions_2a_Part,Comensals_2a,Tipus_Tast_de_Men,Fecha_de_petici_n,Precio_Total,Amount,Observacions,Description,Fulla_d_enc_rrec,Full_de_Tast,Full_de_modificacions,Full_modificacions,Arxiu_PM,Arxiu_TM,Arxiu_TM2'
+    'id,Deal_Name,Modified_Time,Account_Name,Stage,Tipo_de_lead,Pipeline,Servicio_texto,Men_texto,Data_opcional,N_mero_de_invitados,N_mero_de_personas_del_evento,Finca_2,Espai_2,Fecha_del_evento,Fecha_y_hora_del_evento,Hora_esdeveniment,Hora_Fi_Boda,Hora_Fi_Evento,Duraci_n_del_evento,Owner,Responsable,Comercial_Interna,Data_i_hora,Ubicaci,Ubicaci_1a_Part,Ubicaci_2a_part,Pax,Data_1_Prova_Men,Auto_data_1a_part,Data_enviament_Forms,Comensals,Data_2a_Part_Tast,Auto_Data_2a_Part,Hora,Observacions_2a_Part,Comensals_2a,Tipus_Tast_de_Men,Fecha_de_petici_n,Precio_Total,Amount,Observacions,Description,Fulla_d_enc_rrec,Full_de_Tast,Full_de_modificacions,Full_modificacions,Arxiu_PM,Arxiu_TM,Arxiu_TM2'
   const fullTastingFields =
     'id,Ubicaci_Tast_Sencer,Data_Tast_Sencer,Data_Tast_Sencer1,Arxiu_PM3'
   const fields = ZOHO_EXTRA_RESPONSABLE_FIELD
@@ -1077,7 +1079,13 @@ export async function syncZohoDealsToFirestore(options: SyncZohoDealsOptions = {
     const eventDate =
       parseZohoDate(d.Fecha_del_evento) ||
       parseZohoDate(d.Fecha_y_hora_del_evento)
-    return !!eventDate && eventDate >= today
+    const optionalDate = isPreReservationStage(d.Stage)
+      ? parseZohoDate(d.Data_opcional)
+      : null
+    return Boolean(
+      (eventDate && eventDate >= today) ||
+      (optionalDate && optionalDate >= today)
+    )
   })
 
   // Zoho v8 limita `fields` a 50. El llistat principal en demana exactament
@@ -1194,6 +1202,7 @@ export async function syncZohoDealsToFirestore(options: SyncZohoDealsOptions = {
         NomClient: deal.NomClient,
         Ubicacio: deal.Ubicacio,
         DataInici: deal.DataInici,
+        DataOpcional: deal.DataOpcional,
       }))
     )
     manualReplacements = replacementResult.byZohoId
@@ -1227,7 +1236,9 @@ export async function syncZohoDealsToFirestore(options: SyncZohoDealsOptions = {
 
     for (const doc of snap.docs) {
       const data = doc.data()
-      if ((data.DataInici || '') >= todayISO) continue
+      const primaryDate = String(data.DataInici || '').slice(0, 10)
+      const optionalDate = String(data.DataOpcional || '').slice(0, 10)
+      if (primaryDate >= todayISO || optionalDate >= todayISO) continue
       if (hasManualDateOverride(data)) {
         console.info(
           `[zoho-sync] Conservat ${col}/${doc.id}: la data passada es una modificacio manual`

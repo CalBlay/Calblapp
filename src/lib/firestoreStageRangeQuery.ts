@@ -12,7 +12,6 @@ import type {
   QueryDocumentSnapshot,
   QuerySnapshot,
 } from 'firebase-admin/firestore'
-import type { MenuTastingDateField } from '@/lib/calendar/menuTastingOccurrences'
 
 const ISO_DAY = /^\d{4}-\d{2}-\d{2}$/
 
@@ -79,7 +78,7 @@ export async function queryStageCollectionDocsInDateRange(
 export async function queryStageCollectionDocsByDateFieldInRange(
   db: Firestore,
   collectionId: string,
-  fieldName: MenuTastingDateField,
+  fieldName: string,
   rangeStart: string,
   rangeEnd: string
 ): Promise<QueryDocumentSnapshot[]> {

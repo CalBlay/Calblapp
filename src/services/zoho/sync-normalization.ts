@@ -173,6 +173,15 @@ export function isLostZohoStage(stage: string): boolean {
   )
 }
 
+export function isPreReservationStage(stage: string): boolean {
+  return String(stage || '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '')
+    .includes('prereserva')
+}
+
 export function resolveZohoEndTime(
   deal: Pick<ZohoDeal, 'Hora_Fi_Boda' | 'Hora_Fi_Evento'>,
   parseZohoTime: (raw?: string | null) => string | null
@@ -219,17 +228,26 @@ export async function normalizeZohoDeals(
     const dateISO =
       deps.parseZohoDate(deal.Fecha_del_evento) ||
       deps.parseZohoDate(deal.Fecha_y_hora_del_evento)
+    const optionalDateISO = isPreReservationStage(deal.Stage)
+      ? deps.parseZohoDate(deal.Data_opcional)
+      : null
     const hora =
       deps.parseZohoTime(deal.Hora_esdeveniment) ||
       deps.parseZohoTime(deal.Fecha_y_hora_del_evento)
     const horaFi = resolveZohoEndTime(deal, deps.parseZohoTime)
 
     let dataFiISO = dateISO
+    let optionalEndDateISO = optionalDateISO
     const duracio = Number(deal.Duraci_n_del_evento ?? 1)
     if (dateISO && !Number.isNaN(duracio) && duracio > 1) {
       const fi = new Date(dateISO)
       fi.setDate(fi.getDate() + (duracio - 1))
       dataFiISO = fi.toISOString().slice(0, 10)
+    }
+    if (optionalDateISO && !Number.isNaN(duracio) && duracio > 1) {
+      const fi = new Date(optionalDateISO)
+      fi.setDate(fi.getDate() + (duracio - 1))
+      optionalEndDateISO = fi.toISOString().slice(0, 10)
     }
 
     const ownerCommercial = deal.Owner?.name?.trim() || '-'
@@ -344,6 +362,8 @@ export async function normalizeZohoDeals(
       Data_Tast_Sencer1: deal.Data_Tast_Sencer1 ?? null,
       DataInici: dateISO,
       DataFi: dataFiISO,
+      DataOpcional: optionalDateISO,
+      DataFiOpcional: optionalEndDateISO,
       ObservacionsZoho: deal.Description || deal.Observacions || null,
       HoraInici: hora,
       HoraFi: horaFi,

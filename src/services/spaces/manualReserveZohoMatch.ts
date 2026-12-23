@@ -31,6 +31,7 @@ export interface ZohoDealMatchInput {
   NomClient?: string
   Ubicacio: string
   DataInici: string | null
+  DataOpcional?: string | null
 }
 
 export interface ManualReplacementEntry {
@@ -170,8 +171,9 @@ export function manualReserveMatchesZohoDeal(
   deal: ZohoDealMatchInput
 ): boolean {
   const dealDay = normalizeEventDay(deal.DataInici)
+  const optionalDealDay = normalizeEventDay(deal.DataOpcional)
   const manualDay = normalizeEventDay(manual.DataInici)
-  if (!dealDay || !manualDay || dealDay !== manualDay) return false
+  if (!manualDay || (dealDay !== manualDay && optionalDealDay !== manualDay)) return false
 
   const commercialManual = normalizeCommercialKey(manual.Comercial)
   const commercialDeal = normalizeCommercialKey(deal.Comercial)

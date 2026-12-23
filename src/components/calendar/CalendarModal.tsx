@@ -173,7 +173,13 @@ export default function CalendarModal({
           occurrenceType: deal.calendarOccurrenceType || 'menu_tasting_1',
           collection: deal.collection || 'stage_verd',
         }))
-    : [{ id: deal.id, occurrenceType: undefined, collection: deal.collection || 'stage_verd' }]
+    : [{
+        id: deal.isOptionalReservationDate && deal.sourceEventId
+          ? deal.sourceEventId
+          : deal.id,
+        occurrenceType: undefined,
+        collection: deal.collection || 'stage_verd',
+      }]
   const mutationDocIds = mutationTargets.map((target) => target.id)
   const mutationDocId = mutationDocIds[0] || deal.id
   const isGroupedMenuTasting = isMenuTasting && mutationDocIds.length > 1

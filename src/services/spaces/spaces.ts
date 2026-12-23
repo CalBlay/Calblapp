@@ -267,12 +267,19 @@ export async function getSpacesByWeek(
     const rawEvents: RawEvent[] = []
 
     for (const collection of collections) {
-      const [snap, tastingDocsByConfig] = await Promise.all([
+      const [snap, optionalDateDocs, tastingDocsByConfig] = await Promise.all([
         db
           .collection(collection)
           .where('DataInici', '<=', endStr)
           .where('DataFi', '>=', startStr)
           .get(),
+        queryStageCollectionDocsByDateFieldInRange(
+          db,
+          collection,
+          'DataOpcional',
+          startStr,
+          endStr
+        ),
         Promise.all(
           MENU_TASTING_CONFIGS.map(async (config) => {
             const docsByField = await Promise.all(
@@ -356,6 +363,50 @@ export async function getSpacesByWeek(
             spaceNames,
             multiSpaceCount: spaceNames.length,
           })
+        }
+      })
+
+      optionalDateDocs.forEach((doc) => {
+        const data = doc.data() as Record<string, unknown>
+        const dataInici = normalizeText(data.DataOpcional).slice(0, 10)
+        const dataFi = normalizeText(data.DataFiOpcional || data.DataOpcional).slice(0, 10)
+        if (!dataInici || !dataFi) return
+
+        const spaceNames = eventSpaceNames(data, collection === 'stage_verd')
+        const commercial = normalizeText(data.Comercial)
+        const ln = normalizeText(data.LN)
+        if (
+          !matchesAnyFilter(commercial, comercialFilters) ||
+          !matchesLnFilter(ln, lnFilters, excludeGrupsRestaurants)
+        ) return
+
+        for (const finca of spaceNames) {
+          if (!matchesAnyFilter(finca, fincaFilters)) continue
+          rawEvents.push({
+            id: `${doc.id}::optional-date`,
+            sourceEventId: doc.id,
+            isOptionalReservationDate: true,
+            finca,
+            date: dataInici,
+            dateEnd: dataFi,
+            ln,
+            stage: collection.replace('stage_', '') as RawEvent['stage'],
+            cancelled: data.cancelled === true,
+            cancelledAt: normalizeText(data.cancelledAt),
+            cancelledByName: normalizeText(data.cancelledByName),
+            eventName: `${normalizeText(data.NomEvent)} · Data alternativa`,
+            commercial,
+            numPax: Number(data.NumPax) || 0,
+            startTime: normalizeText(data.HoraInici),
+            code: normalizeText(data.code || data.Code),
+            service: normalizeText(data.Servei || data.service),
+            observacions: normalizeText(
+              data.ObservacionsZoho || data.observacionsZoho || data.Observacions || ''
+            ),
+            createdAtMs: eventCreatedAtMs(data, doc.id, doc.createTime),
+            spaceNames,
+            multiSpaceCount: spaceNames.length,
+          } as RawEvent)
         }
       })
 
