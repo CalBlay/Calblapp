@@ -29,6 +29,11 @@ const nextConfig: NextConfig = {
       },
     ],
   },
+  outputFileTracingIncludes: {
+    '/api/tast-menu/forms/*/pdf': [
+      './src/lib/tastMenu/assets/stand-logos/*.png',
+    ],
+  },
   webpack(config, { dev }) {
     // A Windows, la cache persistent pot quedar bloquejada entre reinicis de
     // `next dev` i deixar `.next` a mig generar (trace/routes-manifest/runtime).

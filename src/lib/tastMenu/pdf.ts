@@ -1,5 +1,6 @@
 import { jsPDF } from 'jspdf'
 import type { MenuTastingForm, MenuTastingStand } from '@/lib/tastMenu/types'
+import { menuTastingStandLogoDataUrl } from '@/lib/tastMenu/pdfStandLogos'
 
 const PT = 72
 const inch = (value: number) => value * PT
@@ -52,14 +53,6 @@ const observationPages = (value: string) => {
   const pages: string[][] = []
   for (let index = 0; index < lines.length; index += 33) pages.push(lines.slice(index, index + 33))
   return pages
-}
-
-const iconLetter = (stand: MenuTastingStand) => {
-  const letters: Record<string, string> = {
-    charcuteria: 'C', queseria: 'Q', veggie: 'V', huevos: 'H',
-    cocinados: 'P', showcooking: 'S', crudos: 'C', robata: 'R',
-  }
-  return letters[stand.icon] || stand.title.charAt(0).toUpperCase()
 }
 
 export function generateMenuTastingPdf(form: MenuTastingForm) {
@@ -233,14 +226,25 @@ export function generateMenuTastingPdf(form: MenuTastingForm) {
   const estimated = plans.reduce((sum, plan) => sum + 0.74 + plan.lines.length * 0.23, 0)
   const stationScale = Math.min(1, available / Math.max(estimated, 0.1))
   plans.forEach(({ stand, lines }) => {
-    const circleY = stationY + 0.09 * stationScale
-    pdf.setDrawColor(stand.color || C.teal)
-    pdf.setLineWidth(0.85)
-    pdf.circle(inch(4.49 + 3.17 / 2), inch(circleY), inch(0.12 * stationScale), 'S')
-    text(iconLetter(stand), 5.80, circleY + 0.035, 0.34, {
-      size: 7.5 * stationScale, bold: true, color: stand.color || C.teal, align: 'center',
-    })
-    stationY += 0.26 * stationScale
+    const logo = menuTastingStandLogoDataUrl(stand.icon)
+    if (logo) {
+      const logoSize = 0.36 * stationScale
+      pdf.addImage(
+        logo,
+        'PNG',
+        inch(4.49 + (3.17 - logoSize) / 2),
+        inch(stationY - 0.03 * stationScale),
+        inch(logoSize),
+        inch(logoSize),
+        `tast-menu-${stand.icon}`,
+        'FAST',
+      )
+      stationY += 0.36 * stationScale
+    } else {
+      // Si un catàleg futur no té recurs gràfic, mostrem directament el títol:
+      // mai no recuperem els antics cercles amb una lletra.
+      stationY += 0.08 * stationScale
+    }
     text(stand.title, 4.56, stationY, 3.03, {
       serif: true, size: (fullMenu ? 12.6 : 14.3) * stationScale,
       color: stand.color || C.teal, align: 'center', maxLines: 1,

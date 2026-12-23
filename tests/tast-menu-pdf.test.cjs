@@ -2,6 +2,20 @@ const assert = require('node:assert/strict')
 const { test } = require('node:test')
 
 const { generateMenuTastingPdf } = require('../src/lib/tastMenu/pdf')
+const { menuTastingStandLogoDataUrl } = require('../src/lib/tastMenu/pdfStandLogos')
+
+test('loads the extracted stand logos as printable transparent PNG data', () => {
+  for (const icon of ['charcuteria', 'queseria', 'veggie', 'huevos', 'cocinados', 'showcooking']) {
+    const logo = menuTastingStandLogoDataUrl(icon)
+    assert.match(logo, /^data:image\/png;base64,/)
+    assert.ok(logo.length > 1_000)
+  }
+  assert.equal(
+    menuTastingStandLogoDataUrl('robata'),
+    menuTastingStandLogoDataUrl('showcooking')
+  )
+  assert.equal(menuTastingStandLogoDataUrl('unknown'), null)
+})
 
 test('generates a valid menu tasting PDF with the selected content', () => {
   const form = {
