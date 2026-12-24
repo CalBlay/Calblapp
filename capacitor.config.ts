@@ -5,7 +5,7 @@ const config: CapacitorConfig = {
   appName: 'CalBlapp',
   webDir: 'public',
   server: {
-    url: 'https://calblapp.vercel.app?native=1',
+    url: 'https://calblay.vercel.app?native=1',
     cleartext: false
   }
 };
