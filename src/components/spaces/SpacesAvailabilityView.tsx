@@ -1,15 +1,16 @@
 'use client'
 
-import { useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import ExportMenu from '@/components/export/ExportMenu'
+import SmartFilters, { type SmartFiltersChange } from '@/components/filters/SmartFilters'
 import { loadXlsx } from '@/lib/loadXlsx'
 import { printBrandedHtmlInNewWindow } from '@/lib/exportBranding'
 
 type Status = 'available' | 'quote' | 'provisional' | 'occupied'
 type Scope = 'own' | 'external' | 'all'
 type MatchMode = 'any' | 'all' | 'minimum'
-type Finca = { id: string; name: string; ln: string; isOwn: boolean }
-type DayFinca = Finca & { status: Status; eventCount: number }
+type Finca = { id: string; name: string; lines: string[]; names: string[]; isOwn: boolean }
+type DayFinca = { id: string; status: Status; eventCount: number }
 type AvailabilityDay = { date: string; weekday: number; fincas: DayFinca[] }
 
 const STATUS_META: Record<Status, { label: string; className: string }> = {
@@ -39,7 +40,6 @@ export default function SpacesAvailabilityView() {
   const [start, setStart] = useState(iso(today))
   const [end, setEnd] = useState(iso(defaultEnd))
   const [scope, setScope] = useState<Scope>('own')
-  const [businessLine, setBusinessLine] = useState('all')
   const [centerSearch, setCenterSearch] = useState('')
   const [selected, setSelected] = useState<string[] | null>(null)
   const [weekdays, setWeekdays] = useState<number[]>([0, 6])
@@ -49,6 +49,12 @@ export default function SpacesAvailabilityView() {
   const [days, setDays] = useState<AvailabilityDay[]>([])
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
+
+  const changeDates = useCallback(({ start, end }: SmartFiltersChange) => {
+    if (!start || !end || start > end) return
+    setStart(start)
+    setEnd(end)
+  }, [])
 
   useEffect(() => {
     const controller = new AbortController()
@@ -76,19 +82,14 @@ export default function SpacesAvailabilityView() {
     return () => controller.abort()
   }, [end, start])
 
-  const businessLines = useMemo(
-    () => Array.from(new Set(fincas.map((finca) => finca.ln).filter(Boolean)))
-      .sort((a, b) => a.localeCompare(b, 'ca', { sensitivity: 'base' })),
-    [fincas]
+  const scopedFincas = useMemo(
+    () => fincas.filter((finca) => scope === 'all' || finca.isOwn === (scope === 'own')),
+    [fincas, scope]
   )
-  const scopedFincas = useMemo(() => fincas.filter((finca) => {
-    if (scope !== 'all' && finca.isOwn !== (scope === 'own')) return false
-    return businessLine === 'all' || finca.ln === businessLine
-  }), [businessLine, fincas, scope])
   const listedFincas = useMemo(() => {
     const needle = centerSearch.trim().toLocaleLowerCase('ca')
     return needle
-      ? scopedFincas.filter((finca) => `${finca.name} ${finca.ln}`.toLocaleLowerCase('ca').includes(needle))
+      ? scopedFincas.filter((finca) => [...finca.names, ...finca.lines].join(' ').toLocaleLowerCase('ca').includes(needle))
       : scopedFincas
   }, [centerSearch, scopedFincas])
   const selectedIds = useMemo(
@@ -149,7 +150,7 @@ export default function SpacesAvailabilityView() {
       body{font-family:Arial,sans-serif;color:#0f172a;margin:24px} h1{font-size:22px;margin:0 0 6px} .meta{color:#475569;font-size:12px;margin-bottom:18px}
       table{width:100%;border-collapse:collapse;font-size:${compact ? '10px' : '11px'}} th,td{border:1px solid #cbd5e1;padding:${compact ? '5px' : '8px'};text-align:left} th{background:#f1f5f9}.available{background:#ecfdf5;color:#065f46}.quote{background:#fefce8;color:#854d0e}.provisional{background:#fff7ed;color:#9a3412}.occupied{background:#fff1f2;color:#9f1239}
       @page{size:landscape;margin:12mm}
-    </style></head><body><h1>Disponibilitat d'espais</h1><div class="meta">${escapeHtml(start)} — ${escapeHtml(end)} · ${escapeHtml(businessLine === 'all' ? 'Totes les línies de negoci' : businessLine)} · ${visibleDays.length} dates</div><table><thead><tr>${headers.map((header) => `<th>${escapeHtml(header)}</th>`).join('')}</tr></thead><tbody>${body}</tbody></table></body></html>`
+    </style></head><body><h1>Disponibilitat d'espais</h1><div class="meta">${escapeHtml(start)} — ${escapeHtml(end)} · ${visibleDays.length} dates</div><table><thead><tr>${headers.map((header) => `<th>${escapeHtml(header)}</th>`).join('')}</tr></thead><tbody>${body}</tbody></table></body></html>`
   }
 
   const exportItems = [
@@ -165,13 +166,6 @@ export default function SpacesAvailabilityView() {
 
   const changeScope = (next: Scope) => {
     setScope(next)
-    setBusinessLine('all')
-    setSelected(null)
-    setCenterSearch('')
-  }
-
-  const changeBusinessLine = (next: string) => {
-    setBusinessLine(next)
     setSelected(null)
     setCenterSearch('')
   }
@@ -181,24 +175,30 @@ export default function SpacesAvailabilityView() {
       <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
         <div className="border-b border-slate-200 bg-gradient-to-r from-slate-50 to-emerald-50 px-4 py-3 sm:px-5">
           <h2 className="font-semibold text-slate-900">Criteris de disponibilitat</h2>
-          <p className="mt-0.5 text-xs text-slate-500">Filtra els centres automàticament per àmbit i línia de negoci.</p>
+          <p className="mt-0.5 text-xs text-slate-500">Filtra els centres per àmbit.</p>
         </div>
-        <div className="grid gap-4 p-4 md:grid-cols-2 xl:grid-cols-6 sm:p-5">
-        <label className="text-sm font-medium text-slate-700">Des de
-          <input type="date" value={start} max={end} onChange={(event) => setStart(event.target.value)} className="mt-1 block min-h-10 w-full rounded-lg border border-slate-300 bg-white px-3" />
-        </label>
-        <label className="text-sm font-medium text-slate-700">Fins a
-          <input type="date" value={end} min={start} onChange={(event) => setEnd(event.target.value)} className="mt-1 block min-h-10 w-full rounded-lg border border-slate-300 bg-white px-3" />
-        </label>
+        <div className="grid gap-4 p-4 md:grid-cols-2 xl:grid-cols-3 sm:p-5">
+        <div className="min-w-0 md:col-span-2 xl:col-span-3">
+          <SmartFilters
+            modeDefault="range"
+            modeOptions={['week', 'day', 'month', 'year', 'range']}
+            role="Direcció"
+            showDepartment={false}
+            showCommercial={false}
+            showWorker={false}
+            showLocation={false}
+            showStatus={false}
+            showImportance={false}
+            showAdvanced={false}
+            compact
+            initialStart={iso(today)}
+            initialEnd={iso(defaultEnd)}
+            onChange={changeDates}
+          />
+        </div>
         <label className="text-sm font-medium text-slate-700">Àmbit
           <select value={scope} onChange={(event) => changeScope(event.target.value as Scope)} className="mt-1 block min-h-10 w-full rounded-lg border border-slate-300 bg-white px-3">
             <option value="own">Centres propis</option><option value="external">Centres externs</option><option value="all">Tots els centres</option>
-          </select>
-        </label>
-        <label className="text-sm font-medium text-slate-700">Línia de negoci
-          <select value={businessLine} onChange={(event) => changeBusinessLine(event.target.value)} className="mt-1 block min-h-10 w-full rounded-lg border border-slate-300 bg-white px-3">
-            <option value="all">Totes les línies</option>
-            {businessLines.map((line) => <option key={line} value={line}>{line}</option>)}
           </select>
         </label>
         <label className="text-sm font-medium text-slate-700">Condició
@@ -218,7 +218,7 @@ export default function SpacesAvailabilityView() {
             <div className="mb-2 flex items-center justify-between gap-3"><div><h2 className="font-semibold text-slate-900">Centres</h2><p className="text-xs text-slate-500">{selectedIds.size} de {scopedFincas.length} seleccionats</p></div><div className="flex gap-1"><button type="button" onClick={() => setSelected([])} className="rounded-md px-2 py-1 text-xs font-medium text-slate-600 hover:bg-slate-100">Cap</button><button type="button" onClick={() => setSelected(null)} className="rounded-md px-2 py-1 text-xs font-medium text-blue-700 hover:bg-blue-50">Tots</button></div></div>
             <input value={centerSearch} onChange={(event) => setCenterSearch(event.target.value)} placeholder="Cerca un centre..." className="mb-3 min-h-10 w-full rounded-lg border border-slate-300 px-3 text-sm" />
             <div className="max-h-72 space-y-1 overflow-auto pr-1">
-              {listedFincas.map((finca) => <label key={finca.id} className="flex cursor-pointer items-start gap-3 rounded-lg px-2 py-2 text-sm hover:bg-slate-50"><input type="checkbox" className="mt-0.5" checked={selectedIds.has(finca.id)} onChange={() => toggleFinca(finca.id)} /><span><span className="block font-medium text-slate-800">{finca.name}</span><span className="block text-xs text-slate-500">{finca.ln || 'Sense línia de negoci'} · {finca.isOwn ? 'Propi' : 'Extern'}</span></span></label>)}
+              {listedFincas.map((finca) => <label key={finca.id} className="flex cursor-pointer items-start gap-3 rounded-lg px-2 py-2 text-sm hover:bg-slate-50"><input type="checkbox" className="mt-0.5" checked={selectedIds.has(finca.id)} onChange={() => toggleFinca(finca.id)} /><span><span className="block font-medium text-slate-800">{finca.name}</span><span className="block text-xs text-slate-500">{finca.lines.join(' / ') || 'Sense línia de negoci'} · {finca.isOwn ? 'Propi' : 'Extern'}</span></span></label>)}
               {listedFincas.length === 0 ? <p className="py-5 text-center text-sm text-slate-500">No hi ha centres amb aquests filtres.</p> : null}
             </div>
           </div>
@@ -232,7 +232,7 @@ export default function SpacesAvailabilityView() {
           {loading ? <div className="rounded-xl border p-8 text-center text-sm text-slate-500">Calculant disponibilitat…</div> : null}
           {error ? <div className="rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-700">{error}</div> : null}
           {!loading && !error ? <>
-            <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-xl bg-slate-50 px-4 py-2 text-sm text-slate-600"><span><strong className="text-slate-900">{visibleDays.length}</strong> dates compleixen el criteri</span><div className="flex items-center gap-2"><span>{selectedIds.size} centres analitzats{businessLine !== 'all' ? ` · ${businessLine}` : ''}</span><ExportMenu items={exportItems} ariaLabel="Exportar disponibilitat d'espais" /></div></div>
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-xl bg-slate-50 px-4 py-2 text-sm text-slate-600"><span><strong className="text-slate-900">{visibleDays.length}</strong> dates compleixen el criteri</span><div className="flex items-center gap-2"><span>{selectedIds.size} centres analitzats</span><ExportMenu items={exportItems} ariaLabel="Exportar disponibilitat d'espais" /></div></div>
             {visibleDays.length === 0 ? <div className="rounded-xl border p-8 text-center text-sm text-slate-500">No hi ha dates que compleixin la selecció.</div> : <div className="overflow-x-auto rounded-xl border border-slate-200"><table className="w-full min-w-[720px] border-collapse text-sm"><thead className="bg-slate-50 text-left text-slate-600"><tr><th className="p-3">Data</th><th className="p-3">Resum</th>{Array.from(selectedIds).map((id) => <th key={id} className="p-3">{fincas.find((finca) => finca.id === id)?.name}</th>)}</tr></thead><tbody>{visibleDays.map((day) => <tr key={day.date} className="border-t align-top"><td className="whitespace-nowrap p-3 font-medium">{new Date(`${day.date}T12:00:00`).toLocaleDateString('ca-ES', { weekday: 'short', day: '2-digit', month: '2-digit', year: 'numeric' })}</td><td className="whitespace-nowrap p-3">{day.availableCount} de {day.fincas.length} lliures</td>{Array.from(selectedIds).map((id) => { const finca = day.fincas.find((item) => item.id === id); const meta = STATUS_META[finca?.status || 'available']; return <td key={id} className="p-3"><span className={`inline-flex rounded-full border px-2 py-1 text-xs font-medium ${meta.className}`}>{meta.label}</span></td> })}</tr>)}</tbody></table></div>}
           </> : null}
         </div>
