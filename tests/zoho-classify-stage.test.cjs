@@ -142,7 +142,7 @@ test('normalizeZohoDeals preserves every current Finca_2 space for Casaments', a
     [{
       id: 'multi-space',
       Deal_Name: 'OMNITEL COMUNICACIONES SL',
-      Stage: 'Propuesta',
+      Stage: '2na proposta',
       Pipeline: 'Bodas',
       Fecha_del_evento: '2027-02-03',
       Owner: { id: 'owner-1', name: 'Anna Ferrete' },
@@ -227,7 +227,7 @@ test('normalizeZohoDeals ignores stale Espai_2 locations when Finca_2 is informe
     [{
       id: 'mar-pau',
       Deal_Name: 'MAR i PAU / 16/09/28 / Josep Masachs (CCB0004)',
-      Stage: 'Prereservar',
+      Stage: 'Prereserva',
       Pipeline: 'Bodas',
       Fecha_del_evento: '2028-09-16',
       Owner: { id: 'owner-1', name: 'Raquel Queralt' },
@@ -310,6 +310,9 @@ test('Casaments routes Prereserva to groc without changing Empresa', () => {
   assert.equal(classifyStageForBusinessLine('2na proposta', 'Casaments'), 'groc')
   assert.equal(classifyStageForBusinessLine('2ª PROPUESTA', 'Casaments'), 'groc')
   assert.equal(classifyStageForBusinessLine('2na proposta', 'Empresa'), 'groc')
+  for (const stage of ['Propuesta', 'Pressupost', 'Pendent', 'Seguiment 1', 'Calentet']) {
+    assert.equal(classifyStageForBusinessLine(stage, 'Casaments'), null)
+  }
 })
 
 test('Casaments routes confirmed wedding stages to verd without changing Empresa', () => {

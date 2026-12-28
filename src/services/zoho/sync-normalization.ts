@@ -121,17 +121,20 @@ export function classifyStageForBusinessLine(
     .replace(/[^a-z0-9]+/g, '')
 
   if (normalizedBusinessLine === 'casaments') {
-    if (compactStage.includes('prereserva')) return 'groc'
+    if (compactStage === 'prereserva') return 'groc'
 
     if (
       compactStage === 'propuestaconfirmada' ||
       compactStage === 'propostaconfirmada' ||
       compactStage === 'fulldedades' ||
       compactStage === 'contractesignat' ||
-      compactStage === 'cerradaganada'
+      compactStage === 'cerradaganada' ||
+      standardStage === 'verd'
     ) {
       return 'verd'
     }
+
+    return /^2(?:na|a)?(?:proposta|propuesta)$/.test(compactStage) ? 'groc' : null
   }
 
   return standardStage
@@ -223,7 +226,6 @@ export async function normalizeZohoDeals(
   const normalized: NormalizedDeal[] = []
 
   for (const deal of deals) {
-    let group = classifyZohoDealStage(deal)
 
     const dateISO =
       deps.parseZohoDate(deal.Fecha_del_evento) ||
@@ -310,7 +312,9 @@ export async function normalizeZohoDeals(
 
     // Les excepcions de Casaments s'apliquen després de resoldre definitivament
     // la línia de negoci, incloses les regles de centres restaurant i comercials.
-    group = classifyStageForBusinessLine(deal.Stage || '', ln) || group
+    const group =
+      classifyStageForBusinessLine(deal.Stage || '', ln) ??
+      (ln === 'Casaments' ? null : classifyZohoDealStage(deal))
     if (!group) continue
 
     const fincaMatch = deps.findFincaForUbicacio(ubicacions, ln)
