@@ -121,7 +121,7 @@ export function classifyStageForBusinessLine(
     .replace(/[^a-z0-9]+/g, '')
 
   if (normalizedBusinessLine === 'casaments') {
-    if (compactStage === 'prereserva') return 'groc'
+    if (compactStage === 'prereserva' || compactStage === 'prereservar') return 'groc'
 
     if (
       compactStage === 'propuestaconfirmada' ||

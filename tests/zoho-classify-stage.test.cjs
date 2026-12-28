@@ -227,7 +227,7 @@ test('normalizeZohoDeals ignores stale Espai_2 locations when Finca_2 is informe
     [{
       id: 'mar-pau',
       Deal_Name: 'MAR i PAU / 16/09/28 / Josep Masachs (CCB0004)',
-      Stage: 'Prereserva',
+      Stage: 'Prereservar',
       Pipeline: 'Bodas',
       Fecha_del_evento: '2028-09-16',
       Owner: { id: 'owner-1', name: 'Raquel Queralt' },
